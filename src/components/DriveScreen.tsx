@@ -1,4 +1,5 @@
-import {TEMP_PRESETS, getKT, nameOf, type BoxPosition, type DriveState, type TripPlan} from '../lib/zeroDrain';
+import type {ReactNode} from 'react';
+import {getKT, nameOf, type BoxPosition, type DriveState, type TripPlan} from '../lib/zeroDrain';
 import {BoxCamera} from './BoxCamera';
 import {EnergyBar} from './EnergyBar';
 import {RouteMap} from './RouteMap';
@@ -14,7 +15,8 @@ interface DriveScreenProps {
   alertDismissed: boolean;
   onChangeCameraMode: (on: boolean) => void;
   onBox: (box: BoxPosition) => void;
-  onApplyTemp: (tempC: number) => void;
+  tempSource: 'sensor' | 'manual';
+  demoControls: ReactNode;
   onReroute: () => void;
   onDismissAlert: () => void;
   onOpenEndModal: () => void;
@@ -22,7 +24,7 @@ interface DriveScreenProps {
 
 const slopeText = (degrees: number) => `${Math.abs(degrees).toFixed(1)}° ${degrees > 0.5 ? '↑' : degrees < -0.5 ? '↓' : '→'}`;
 
-export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected, cameraMode, box, alertDismissed, onChangeCameraMode, onBox, onApplyTemp, onReroute, onDismissAlert, onOpenEndModal}: DriveScreenProps) {
+export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected, cameraMode, box, alertDismissed, onChangeCameraMode, onBox, tempSource, demoControls, onReroute, onDismissAlert, onOpenEndModal}: DriveScreenProps) {
   const chosen = state.reroute?.chosen;
   const cell = 'rounded-2xl border-2 border-[#111827] bg-white p-3 text-center';
   const choice = 'min-h-[44px] py-2 rounded-xl border-2 border-[#111827] text-xs font-extrabold transition cursor-pointer';
@@ -71,7 +73,7 @@ export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected
           <div className="text-base font-extrabold mt-1">{sensorConnected && sensorSlopeDeg !== null ? slopeText(sensorSlopeDeg) : '연결 안 됨'}</div>
         </div>
         <div className={cell}>
-          <div className="text-[11px] font-bold text-slate-600">온도</div>
+          <div className="text-[11px] font-bold text-slate-600">{tempSource === 'sensor' ? '센서 온도' : '조절한 온도'}</div>
           <div className="text-base font-extrabold text-[#e11d48] mt-1">{tempC.toFixed(1)}℃</div>
           <div className="text-[11px] font-bold text-slate-600">비율 {getKT(tempC).toFixed(2)}</div>
         </div>
@@ -88,16 +90,7 @@ export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected
         </details>
       )}
 
-      {!sensorConnected && (
-        <div className="rounded-xl border border-slate-300 bg-slate-50 p-3">
-          <div className="text-[11px] font-bold text-slate-600 mb-2">온도 바꿔 보기 (센서 없이)</div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {TEMP_PRESETS.map(preset => (
-              <button key={preset.tempC} type="button" aria-pressed={tempC === preset.tempC} onClick={() => onApplyTemp(preset.tempC)} className={`min-h-[44px] text-[11px] font-bold px-1.5 rounded-lg border leading-tight cursor-pointer ${tempC === preset.tempC ? 'border-[#e11d48] bg-rose-50 text-[#e11d48]' : 'border-slate-300 bg-white text-slate-700 hover:border-[#e11d48]'}`}>{preset.label}</button>
-            ))}
-          </div>
-        </div>
-      )}
+      {demoControls}
     </div>
   );
 }

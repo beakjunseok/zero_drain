@@ -2,6 +2,7 @@
 import mapData from '../data/map.json';
 import physics from '../config/physics.json';
 import vehicleData from '../config/vehicles.json';
+import demoConfig from '../config/demo.json';
 import cameraConfig from '../config/camera.json';
 import airDrag from '../../experiments/air_drag_reference.json';
 import {buildGraph, calculateAirDragNewton, calculateSegmentEnergyWh, decideRoute, usableRatio} from '../routing/routeDecision.js';
@@ -27,12 +28,16 @@ export interface Vehicle { name: string; total_mass_kg: number; battery_wh: numb
 export interface TripPlan { path: string[]; stationId: string | null }
 
 export const PHYSICS = physics;
+export const DEMO = demoConfig;
+/** 시연 조절로 바꿀 수 있는 차량 값. 나머지 상수는 physics.json 그대로 쓴다. */
+export interface DemoVehicle { battery_capacity_wh: number; total_mass_kg: number; driving_speed_kmh: number }
+export const DEFAULT_VEHICLE: DemoVehicle = {
+  battery_capacity_wh: physics.battery_capacity_wh, total_mass_kg: physics.total_mass_kg, driving_speed_kmh: physics.driving_speed_kmh,
+};
 export const NODES = mapData.nodes as MapNode[];
 export const EDGES = mapData.edges;
 export const MAP_SIZE = mapData.map_size_mm;
 export const VERIFIED_VEHICLES = (vehicleData.vehicles as Vehicle[]).filter(v => v.source_url && v.certified_range_km > 0);
-/** 맵이 1km 안쪽이라 판단이 갈리는 배터리 구간은 약 0~2%다. */
-export const MAX_DEMO_BATTERY_PERCENT = 2;
 const METERS_PER_MM = mapData.scale.real_meters_per_map_mm;
 const graph = buildGraph(mapData);
 
@@ -57,8 +62,8 @@ export const PLACES = NODES.filter(node => node.kind).map(node => ({
 export const nodeOf = (id: string): MapNode => graph.nodeById[id];
 export const nameOf = (id: string) => nodeOf(id).name;
 export const getKT = (tempC: number): number => usableRatio(tempC, physics.temperature_ratio_points);
-export const batteryToWh = (percent: number) => physics.battery_capacity_wh * percent / 100;
-const wattHoursAfterSwap = physics.battery_capacity_wh * physics.state_of_charge_after_swap;
+export const batteryToWh = (percent: number, vehicle: DemoVehicle) => vehicle.battery_capacity_wh * percent / 100;
+const wattHoursAfterSwap = (vehicle: DemoVehicle) => vehicle.battery_capacity_wh * physics.state_of_charge_after_swap;
 
 export function getTempEnvLabel(tempC: number): string {
   if (tempC >= 18) return '상온';
@@ -67,9 +72,9 @@ export function getTempEnvLabel(tempC: number): string {
 }
 
 /** 남은 에너지(온도 보정 전 Wh)로 from → to 를 판단한다. */
-export function decide(from: string, to: string, remainingWh: number, tempC: number): Decision {
+export function decide(from: string, to: string, remainingWh: number, tempC: number, vehicle: DemoVehicle = DEFAULT_VEHICLE): Decision {
   const ratio = getKT(tempC);
-  return decideRoute(graph, from, to, remainingWh * ratio, wattHoursAfterSwap * ratio, physics) as Decision;
+  return decideRoute(graph, from, to, remainingWh * ratio, wattHoursAfterSwap(vehicle) * ratio, {...physics, ...vehicle}) as Decision;
 }
 
 function linksOf(path: string[]): Link[] {
@@ -87,14 +92,15 @@ function profileOf(link: Link): number[][] {
 export interface TripPosition { x: number; y: number; headingDeg: number; slopeDeg: number; spentWh: number; nextNode: string; nodesPassed: number }
 
 /** 경로 위 meters 지점의 위치·설계 경사·여기까지 쓴 에너지. O(구간 수). */
-export function positionAt(path: string[], meters: number): TripPosition {
+export function positionAt(path: string[], meters: number, vehicle: DemoVehicle = DEFAULT_VEHICLE): TripPosition {
+  const vehiclePhysics = {...physics, ...vehicle};
   const links = linksOf(path);
   let left = Math.max(0, meters), spentWh = 0;
   for (let i = 0; i < links.length; i++) {
     const link = links[i];
     if (left >= link.horizontalMeters && i < links.length - 1) {
       left -= link.horizontalMeters;
-      spentWh += calculateSegmentEnergyWh(link, physics);
+      spentWh += calculateSegmentEnergyWh(link, vehiclePhysics);
       continue;
     }
     const along = Math.min(left, link.horizontalMeters), fraction = along / link.horizontalMeters;
@@ -107,7 +113,7 @@ export function positionAt(path: string[], meters: number): TripPosition {
       if (rise > 0) climbMeters += rise; else descentMeters -= rise;
       slopeDeg = Math.atan2(z1 - z0, s1 - s0) * 180 / Math.PI;
     }
-    spentWh += calculateSegmentEnergyWh({...link, climbMeters, descentMeters, surfaceMeters: link.surfaceMeters * fraction}, physics);
+    spentWh += calculateSegmentEnergyWh({...link, climbMeters, descentMeters, surfaceMeters: link.surfaceMeters * fraction}, vehiclePhysics);
     const a = nodeOf(path[i]), b = nodeOf(path[i + 1]);
     return {x: a.x_mm + (b.x_mm - a.x_mm) * fraction, y: a.y_mm + (b.y_mm - a.y_mm) * fraction, headingDeg: Math.atan2(b.y_mm - a.y_mm, b.x_mm - a.x_mm) * 180 / Math.PI, slopeDeg, spentWh, nextNode: path[i + 1], nodesPassed: i + 1};
   }
@@ -141,23 +147,23 @@ export interface DriveState extends TripPosition {
 }
 
 /** 주행 중 상태. 교환소에 닿으면 배터리가 새것이 되고, 모자라면 다음 갈림길에서 다시 판단한다. */
-export function driveStateAt(plan: TripPlan, startWh: number, meters: number, tempC: number): DriveState {
+export function driveStateAt(plan: TripPlan, startWh: number, meters: number, tempC: number, vehicle: DemoVehicle): DriveState {
   const {path, stationId} = plan;
   const total = pathMeters(path), ratio = getKT(tempC), margin = 1 + physics.safety_margin;
-  const here = positionAt(path, Math.min(meters, total));
-  const totalWh = positionAt(path, total).spentWh;
+  const here = positionAt(path, Math.min(meters, total), vehicle);
+  const totalWh = positionAt(path, total, vehicle).spentWh;
   const stationMeters = stationId ? pathMeters(path.slice(0, path.indexOf(stationId) + 1)) : Infinity;
-  const stationWh = stationId ? positionAt(path, stationMeters).spentWh : 0;
+  const stationWh = stationId ? positionAt(path, stationMeters, vehicle).spentWh : 0;
   const swapped = meters >= stationMeters;
-  const remainingWh = Math.max(0, swapped ? wattHoursAfterSwap - (here.spentWh - stationWh) : startWh - here.spentWh);
+  const remainingWh = Math.max(0, swapped ? wattHoursAfterSwap(vehicle) - (here.spentWh - stationWh) : startWh - here.spentWh);
   const destination = path[path.length - 1];
-  const afterWh = decide(destination, destination, 0, tempC).afterDelivery.energyWh;
+  const afterWh = decide(destination, destination, 0, tempC, vehicle).afterDelivery.energyWh;
   const needWh = (stationId && !swapped ? stationWh - here.spentWh : totalWh - here.spentWh + afterWh) * margin;
   const usableWh = remainingWh * ratio, isShort = usableWh < needWh;
   let reroute: Decision | null = null;
   if (isShort && !stationId && here.nextNode !== destination) {
-    const toNextWh = positionAt(path, pathMeters(path.slice(0, here.nodesPassed + 1))).spentWh - here.spentWh;
-    reroute = decide(here.nextNode, destination, Math.max(0, remainingWh - toNextWh), tempC);
+    const toNextWh = positionAt(path, pathMeters(path.slice(0, here.nodesPassed + 1)), vehicle).spentWh - here.spentWh;
+    reroute = decide(here.nextNode, destination, Math.max(0, remainingWh - toNextWh), tempC, vehicle);
   }
   return {...here, remainingWh, usableWh, needWh, isShort, arrived: meters >= total, swapped, reroute};
 }

@@ -1,23 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowUpDown,
   BatteryCharging,
   Bluetooth,
   Building2,
-  ChevronDown,
-  ChevronUp,
-  Settings2,
   Store,
   UtensilsCrossed,
 } from 'lucide-react';
 import {
   PLACES,
-  TEMP_PRESETS,
-  MAX_DEMO_BATTERY_PERCENT,
-  PHYSICS,
   getKT,
   getTempEnvLabel,
   nameOf,
+  type DemoVehicle,
   type PlaceIconKey,
 } from '../lib/zeroDrain';
 
@@ -43,8 +38,9 @@ interface StartScreenProps {
   bleConnecting: boolean;
   bleMessage: string | null;
   onConnectBle: () => void;
-  onChangeBattery: (val: number) => void;
-  onChangeTemp: (val: number) => void;
+  tempSource: 'sensor' | 'manual';
+  vehicle: DemoVehicle;
+  demoControls: ReactNode;
   onChangeOrigin: (val: string) => void;
   onChangeDest: (val: string) => void;
   onSwapPlaces: () => void;
@@ -63,8 +59,9 @@ export function StartScreen({
   bleConnecting,
   bleMessage,
   onConnectBle,
-  onChangeBattery,
-  onChangeTemp,
+  tempSource,
+  vehicle,
+  demoControls,
   onChangeOrigin,
   onChangeDest,
   onSwapPlaces,
@@ -73,7 +70,6 @@ export function StartScreen({
   onGoCamera,
   onLevelBox,
 }: StartScreenProps) {
-  const [demoOpen, setDemoOpen] = useState(false);
   const [activeField, setActiveField] = useState<'origin' | 'dest' | null>(null);
   const [query, setQuery] = useState('');
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -125,7 +121,7 @@ export function StartScreen({
                 <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${bleConnected ? 'bg-[#16a34a]' : 'bg-slate-500'}`} />
               </span>
               <span className="text-xs font-bold text-slate-200 truncate">
-                {bleConnected ? '센서 연결됨 (실시간)' : '센서 연결 안 됨 · 직접 입력'}
+                {bleConnected ? '센서 연결됨' : '센서 연결 안 됨 · 시연 조절 값 사용'}
               </span>
             </div>
             <span className="text-[11px] font-mono font-bold tabular-nums text-rose-400 shrink-0 whitespace-nowrap">
@@ -146,7 +142,7 @@ export function StartScreen({
                 {tempC.toFixed(1)}℃
               </div>
               <div className="text-[10px] font-semibold text-slate-300 mt-0.5 truncate">
-                {getTempEnvLabel(tempC)}
+                {getTempEnvLabel(tempC)} · {tempSource === 'sensor' ? '센서 값' : '직접 조절한 값'}
               </div>
             </div>
           </div>
@@ -178,76 +174,14 @@ export function StartScreen({
             </p>
           )}
 
-          {/* Collapsible Manual Test Drawer */}
-          <div className="mt-3 pt-3 border-t border-slate-800">
-            <button
-              type="button"
-              onClick={() => setDemoOpen((prev) => !prev)}
-              aria-expanded={demoOpen}
-              className="w-full min-h-[36px] flex items-center justify-between text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <Settings2 className="w-3.5 h-3.5" />
-                직접 입력
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px]">
-                {demoOpen ? '닫기' : '열기'}
-                {demoOpen ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </span>
-            </button>
-
-            {demoOpen && (
-              <div className="mt-3 space-y-3">
-                <div>
-                  <div className="flex items-center justify-between text-xs font-semibold text-slate-300 mb-1.5">
-                    <label htmlFor="battery-range">남은 배터리</label>
-                    <span className="font-mono font-bold tabular-nums text-white">
-                      {batteryPct.toFixed(2)}%
-                    </span>
-                  </div>
-                  <input
-                    id="battery-range"
-                    type="range"
-                    min={0}
-                    max={MAX_DEMO_BATTERY_PERCENT}
-                    step={0.01}
-                    value={batteryPct}
-                    onChange={(e) => onChangeBattery(Number(e.target.value))}
-                    className="zd-range w-full h-2"
-                  />
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {TEMP_PRESETS.map((preset) => {
-                    const active = tempC === preset.tempC;
-                    return (
-                      <button
-                        key={preset.tempC}
-                        type="button"
-                        onClick={() => onChangeTemp(preset.tempC)}
-                        className={`min-h-[44px] py-1.5 px-1.5 rounded-lg border text-[10.5px] font-bold transition leading-tight cursor-pointer ${
-                          active
-                            ? 'bg-rose-600/25 border-rose-400 text-rose-200'
-                            : 'bg-slate-800 border-slate-600 text-slate-200 hover:border-rose-400'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
+
+        {demoControls}
 
         {/* Vehicle & Route Search */}
         <div className="space-y-3.5">
           <p className="text-[11px] font-semibold text-slate-600 leading-snug">
-            예시 차량: {PHYSICS.battery_capacity_wh} Wh, 총 {PHYSICS.total_mass_kg} kg. 맵이 1km보다 짧아서 배터리 1% 안팎에서 결과가 갈려요.
+            예시 차량: {vehicle.battery_capacity_wh} Wh, 총 {vehicle.total_mass_kg} kg, {vehicle.driving_speed_kmh} km/h. 맵이 1km보다 짧아서 배터리 1% 안팎에서 결과가 갈려요.
           </p>
           <div ref={searchBoxRef} className="relative">
             <div className="flex items-center justify-between mb-1.5">

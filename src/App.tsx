@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CameraScreen } from './components/CameraScreen';
 import { CompareScreen } from './components/CompareScreen';
+import { DemoControls } from './components/DemoControls';
 import { DriveScreen } from './components/DriveScreen';
 import { StartScreen } from './components/StartScreen';
 import { VerifyScreen } from './components/VerifyScreen';
 import { useEsp32Ble } from './hooks/useEsp32Ble';
 import {
+  DEFAULT_VEHICLE,
+  DEMO,
   batteryToWh,
   decide,
   driveStateAt,
@@ -25,8 +28,13 @@ export default function App() {
   const [screen, setScreen] = useState<ScreenId>(window.location.hash === '#camera' ? 'camera' : 'start');
   const [origin, setOrigin] = useState('SHOP');
   const [dest, setDest] = useState('MALL');
-  const [batteryPct, setBatteryPct] = useState(1.2);
-  const [tempC, setTempC] = useState(-5);
+  const [batteryPct, setBatteryPct] = useState(DEMO.start_battery_percent);
+  const [vehicle, setVehicle] = useState(DEFAULT_VEHICLE);
+  const [demoTempC, setDemoTempC] = useState(DEMO.start_temperature_c);
+  const [sensorTempC, setSensorTempC] = useState<number | null>(null);
+  const [preferSensorTemp, setPreferSensorTemp] = useState(true);
+  const tempSource = preferSensorTemp && sensorTempC !== null ? 'sensor' : 'manual';
+  const tempC = preferSensorTemp && sensorTempC !== null ? sensorTempC : demoTempC;
   const [sensorSlopeDeg, setSensorSlopeDeg] = useState<number | null>(null);
   const [viaStation, setViaStation] = useState(false);
   const [plan, setPlan] = useState<TripPlan>({ path: ['SHOP'], stationId: null });
@@ -38,12 +46,15 @@ export default function App() {
   const [box, setBox] = useState<BoxPosition | null>(null);
 
   const ble = useEsp32Ble(useCallback((payload) => {
-    if (payload.tempC !== null) setTempC(payload.tempC);
+    if (payload.tempC !== null) setSensorTempC(payload.tempC);
     setSensorSlopeDeg(payload.slopeDeg);
   }, []), setBox);
 
-  const decision = useMemo(() => decide(origin, dest, batteryToWh(batteryPct), tempC), [origin, dest, batteryPct, tempC]);
-  const driveState = useMemo(() => driveStateAt(plan, batteryToWh(batteryPct), drivenMeters, tempC), [plan, batteryPct, drivenMeters, tempC]);
+  /** 새로 연결되면 시연용 온도 대신 센서 온도부터 보여 준다. */
+  useEffect(() => { if (ble.connected) setPreferSensorTemp(true); }, [ble.connected]);
+
+  const decision = useMemo(() => decide(origin, dest, batteryToWh(batteryPct, vehicle), tempC, vehicle), [origin, dest, batteryPct, tempC, vehicle]);
+  const driveState = useMemo(() => driveStateAt(plan, batteryToWh(batteryPct, vehicle), drivenMeters, tempC, vehicle), [plan, batteryPct, drivenMeters, tempC, vehicle]);
   const waitingForChoice = driveState.isShort && !driveState.arrived && !alertDismissed;
 
   /** 모의 주행. 경고가 떠 있거나 종료 확인 중이면 멈춘다. */
@@ -80,10 +91,40 @@ export default function App() {
     setPlan({ path: [...plan.path.slice(0, nodesPassed), ...reroute.swapPath], stationId: reroute.chosen.station.id });
   };
 
-  const handleApplyDriveTemp = (nextTemp: number) => {
-    setTempC(nextTemp);
+  const handleChangeTemp = (nextTemp: number) => {
+    setDemoTempC(nextTemp);
+    setPreferSensorTemp(false);
     setAlertDismissed(false);
   };
+
+  /** 주행 중에는 막대가 '지금 남은 양'이므로, 여기까지 쓴 만큼을 더해 출발할 때의 양으로 되돌린다. */
+  const handleChangeBattery = (percent: number) => {
+    const spentPercent = screen === 'drive' ? driveState.spentWh / vehicle.battery_capacity_wh * 100 : 0;
+    setBatteryPct(percent + spentPercent);
+    setAlertDismissed(false);
+  };
+
+  const handleResetDemo = () => {
+    setVehicle(DEFAULT_VEHICLE);
+    handleChangeTemp(DEMO.start_temperature_c);
+    if (!driveState.swapped || screen !== 'drive') handleChangeBattery(DEMO.start_battery_percent);
+  };
+
+  const demoControls = (
+    <DemoControls
+      batteryPct={screen === 'drive' ? driveState.remainingWh / vehicle.battery_capacity_wh * 100 : batteryPct}
+      tempC={tempC}
+      vehicle={vehicle}
+      tempSource={tempSource}
+      sensorConnected={ble.connected}
+      batteryAdjustable={screen !== 'drive' || !driveState.swapped}
+      onChangeBattery={handleChangeBattery}
+      onChangeTemp={handleChangeTemp}
+      onUseSensorTemp={() => setPreferSensorTemp(true)}
+      onChangeVehicle={(next) => { setVehicle(next); setAlertDismissed(false); }}
+      onReset={handleResetDemo}
+    />
+  );
 
   const handleConfirmEndDrive = () => {
     setEndModalOpen(false);
@@ -111,8 +152,9 @@ export default function App() {
               bleConnecting={ble.connecting}
               bleMessage={ble.message}
               onConnectBle={ble.connect}
-              onChangeBattery={setBatteryPct}
-              onChangeTemp={setTempC}
+              tempSource={tempSource}
+              vehicle={vehicle}
+              demoControls={demoControls}
               onChangeOrigin={setOrigin}
               onChangeDest={setDest}
               onSwapPlaces={handleSwapPlaces}
@@ -149,7 +191,8 @@ export default function App() {
               onChangeCameraMode={setCameraMode}
               onBox={setBox}
               alertDismissed={alertDismissed}
-              onApplyTemp={handleApplyDriveTemp}
+              tempSource={tempSource}
+              demoControls={demoControls}
               onReroute={handleReroute}
               onDismissAlert={() => setAlertDismissed(true)}
               onOpenEndModal={() => setEndModalOpen(true)}
