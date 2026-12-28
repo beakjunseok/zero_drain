@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CameraScreen } from './components/CameraScreen';
 import { CompareScreen } from './components/CompareScreen';
 import { DriveScreen } from './components/DriveScreen';
 import { StartScreen } from './components/StartScreen';
@@ -8,6 +9,8 @@ import {
   batteryToWh,
   decide,
   driveStateAt,
+  progressOnPath,
+  type BoxPosition,
   type ScreenId,
   type TripPlan,
 } from './lib/zeroDrain';
@@ -15,9 +18,11 @@ import {
 const DRIVE_TICK_MS = 100;
 /** 화면에서 1초에 40m 이동(약 30km/h의 5배속). */
 const DRIVE_METERS_PER_TICK = 4;
+/** 이 시간 동안 새 위치가 없으면 카메라가 상자를 놓친 것으로 본다. */
+const BOX_LOST_MS = 2000;
 
 export default function App() {
-  const [screen, setScreen] = useState<ScreenId>('start');
+  const [screen, setScreen] = useState<ScreenId>(window.location.hash === '#camera' ? 'camera' : 'start');
   const [origin, setOrigin] = useState('SHOP');
   const [dest, setDest] = useState('MALL');
   const [batteryPct, setBatteryPct] = useState(0.8);
@@ -29,10 +34,13 @@ export default function App() {
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [endModalOpen, setEndModalOpen] = useState(false);
 
+  const [cameraMode, setCameraMode] = useState(false);
+  const [box, setBox] = useState<BoxPosition | null>(null);
+
   const ble = useEsp32Ble(useCallback((payload) => {
     if (payload.tempC !== null) setTempC(payload.tempC);
     setSensorSlopeDeg(payload.slopeDeg);
-  }, []));
+  }, []), setBox);
 
   const decision = useMemo(() => decide(origin, dest, batteryToWh(batteryPct), tempC), [origin, dest, batteryPct, tempC]);
   const driveState = useMemo(() => driveStateAt(plan, batteryToWh(batteryPct), drivenMeters, tempC), [plan, batteryPct, drivenMeters, tempC]);
@@ -40,10 +48,18 @@ export default function App() {
 
   /** 모의 주행. 경고가 떠 있거나 종료 확인 중이면 멈춘다. */
   useEffect(() => {
-    if (screen !== 'drive' || driveState.arrived || waitingForChoice || endModalOpen) return;
+    if (screen !== 'drive' || cameraMode || driveState.arrived || waitingForChoice || endModalOpen) return;
     const timer = window.setInterval(() => setDrivenMeters((meters) => meters + DRIVE_METERS_PER_TICK), DRIVE_TICK_MS);
     return () => window.clearInterval(timer);
-  }, [screen, driveState.arrived, waitingForChoice, endModalOpen]);
+  }, [screen, cameraMode, driveState.arrived, waitingForChoice, endModalOpen]);
+
+  /** 카메라 주행. 상자가 실제로 움직인 만큼만 나아가고, 뒤로 흔들린 값은 무시한다. */
+  useEffect(() => {
+    if (!box) return;
+    if (screen === 'drive' && cameraMode) setDrivenMeters((meters) => Math.max(meters, progressOnPath(plan.path, box, meters) ?? meters));
+    const timer = window.setTimeout(() => setBox(null), BOX_LOST_MS);
+    return () => window.clearTimeout(timer);
+  }, [box, screen, cameraMode, plan.path]);
 
   const handleSwapPlaces = () => {
     setOrigin(dest);
@@ -105,6 +121,8 @@ export default function App() {
                 setScreen('compare');
               }}
               onGoVerify={() => setScreen('verify')}
+              onGoCamera={() => setScreen('camera')}
+              onLevelBox={ble.levelBox}
             />
           )}
           {screen === 'compare' && (
@@ -126,11 +144,25 @@ export default function App() {
               tempC={tempC}
               sensorSlopeDeg={sensorSlopeDeg}
               sensorConnected={ble.connected}
+              cameraMode={cameraMode}
+              box={cameraMode ? box : null}
+              onChangeCameraMode={setCameraMode}
+              onBox={setBox}
               alertDismissed={alertDismissed}
               onApplyTemp={handleApplyDriveTemp}
               onReroute={handleReroute}
               onDismissAlert={() => setAlertDismissed(true)}
               onOpenEndModal={() => setEndModalOpen(true)}
+            />
+          )}
+          {screen === 'camera' && (
+            <CameraScreen
+              bleConnected={ble.connected}
+              bleConnecting={ble.connecting}
+              bleMessage={ble.message}
+              onConnectBle={ble.connect}
+              onBox={ble.sendPosition}
+              onBack={() => setScreen('start')}
             />
           )}
           {screen === 'verify' && <VerifyScreen tempC={tempC} onBack={() => setScreen('start')} />}

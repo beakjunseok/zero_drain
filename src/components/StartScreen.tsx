@@ -50,6 +50,8 @@ interface StartScreenProps {
   onSwapPlaces: () => void;
   onGoCompare: () => void;
   onGoVerify: () => void;
+  onGoCamera: () => void;
+  onLevelBox: () => void;
 }
 
 export function StartScreen({
@@ -68,6 +70,8 @@ export function StartScreen({
   onSwapPlaces,
   onGoCompare,
   onGoVerify,
+  onGoCamera,
+  onLevelBox,
 }: StartScreenProps) {
   const [demoOpen, setDemoOpen] = useState(false);
   const [activeField, setActiveField] = useState<'origin' | 'dest' | null>(null);
@@ -163,6 +167,11 @@ export function StartScreen({
             </span>
           </button>
 
+          {bleConnected && (
+            <button type="button" onClick={onLevelBox} className="mt-2 w-full min-h-[44px] rounded-xl border border-slate-600 text-slate-200 font-bold text-xs cursor-pointer hover:border-white">
+              평평한 곳에 두고 기울기 0° 맞추기
+            </button>
+          )}
           {bleMessage && (
             <p className="mt-2 text-[11px] text-rose-300 text-center font-medium leading-snug">
               {bleMessage}
@@ -340,6 +349,13 @@ export function StartScreen({
           className="tactile-cta w-full min-h-[52px] py-3.5 px-6 rounded-2xl border-2 border-[#111827] bg-[#fce7f3] text-[#111827] font-extrabold text-base whitespace-nowrap cursor-pointer disabled:opacity-60"
         >
           {origin === dest ? '출발과 도착을 다르게 골라 주세요' : '경로 계산'}
+        </button>
+        <button
+          type="button"
+          onClick={onGoCamera}
+          className="w-full min-h-[44px] rounded-2xl border-2 border-[#111827] bg-white text-xs font-extrabold hover:bg-slate-50 cursor-pointer"
+        >
+          이 휴대폰을 위치 카메라로 쓰기
         </button>
         <button
           type="button"

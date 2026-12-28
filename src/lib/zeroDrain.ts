@@ -2,10 +2,13 @@
 import mapData from '../data/map.json';
 import physics from '../config/physics.json';
 import vehicleData from '../config/vehicles.json';
+import cameraConfig from '../config/camera.json';
 import airDrag from '../../experiments/air_drag_reference.json';
 import {buildGraph, calculateSegmentEnergyWh, decideRoute, usableRatio} from '../routing/routeDecision.js';
 
-export type ScreenId = 'start' | 'compare' | 'drive' | 'verify';
+export type ScreenId = 'start' | 'compare' | 'drive' | 'verify' | 'camera';
+/** 카메라가 찾은 상자 위치. 맵 좌표(mm), 방향은 동쪽 0°, 남쪽 90°. */
+export interface BoxPosition { x: number; y: number; headingDeg: number }
 export type PlaceIconKey = 'store' | 'building' | 'shop' | 'battery';
 export interface MapNode { id: string; x_mm: number; y_mm: number; name: string; kind: string | null; station: string | null }
 interface Link {
@@ -35,6 +38,7 @@ const graph = buildGraph(mapData);
 
 export const BLE_SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
 export const BLE_CHAR_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+export const BLE_RELAY_UUID = 'beb5483f-36e1-4688-b7f5-ea07361b26a8';
 export const BLE_DEVICE_NAME = 'ZeroDrain-ESP32';
 
 export const TEMP_PRESETS = [
@@ -80,7 +84,7 @@ function profileOf(link: Link): number[][] {
   return link.forward ? points : points.map(([s, z]) => [link.horizontalMeters - s, z]).reverse();
 }
 
-export interface TripPosition { x: number; y: number; slopeDeg: number; spentWh: number; nextNode: string; nodesPassed: number }
+export interface TripPosition { x: number; y: number; headingDeg: number; slopeDeg: number; spentWh: number; nextNode: string; nodesPassed: number }
 
 /** 경로 위 meters 지점의 위치·설계 경사·여기까지 쓴 에너지. O(구간 수). */
 export function positionAt(path: string[], meters: number): TripPosition {
@@ -105,10 +109,31 @@ export function positionAt(path: string[], meters: number): TripPosition {
     }
     spentWh += calculateSegmentEnergyWh({...link, climbMeters, descentMeters, surfaceMeters: link.surfaceMeters * fraction}, physics);
     const a = nodeOf(path[i]), b = nodeOf(path[i + 1]);
-    return {x: a.x_mm + (b.x_mm - a.x_mm) * fraction, y: a.y_mm + (b.y_mm - a.y_mm) * fraction, slopeDeg, spentWh, nextNode: path[i + 1], nodesPassed: i + 1};
+    return {x: a.x_mm + (b.x_mm - a.x_mm) * fraction, y: a.y_mm + (b.y_mm - a.y_mm) * fraction, headingDeg: Math.atan2(b.y_mm - a.y_mm, b.x_mm - a.x_mm) * 180 / Math.PI, slopeDeg, spentWh, nextNode: path[i + 1], nodesPassed: i + 1};
   }
   const only = nodeOf(path[0]);
-  return {x: only.x_mm, y: only.y_mm, slopeDeg: 0, spentWh: 0, nextNode: path[0], nodesPassed: 1};
+  return {x: only.x_mm, y: only.y_mm, headingDeg: 0, slopeDeg: 0, spentWh: 0, nextNode: path[0], nodesPassed: 1};
+}
+
+/**
+ * 상자 위치를 경로에 내려 출발부터의 거리(m)로 바꾼다. 도로에서 벗어났으면 null.
+ * 갈림길처럼 두 구간이 겹치는 곳에서는 지난 위치와 가까운 쪽을 고른다. O(구간 수).
+ */
+export function progressOnPath(path: string[], box: BoxPosition, previousMeters: number): number | null {
+  let start = 0, best: number | null = null;
+  linksOf(path).forEach((link, i) => {
+    const a = nodeOf(path[i]), b = nodeOf(path[i + 1]);
+    const dx = b.x_mm - a.x_mm, dy = b.y_mm - a.y_mm;
+    const fraction = Math.min(1, Math.max(0, ((box.x - a.x_mm) * dx + (box.y - a.y_mm) * dy) / (dx * dx + dy * dy)));
+    if (Math.hypot(box.x - a.x_mm - dx * fraction, box.y - a.y_mm - dy * fraction) <= cameraConfig.off_route_mm) {
+      let meters = start + link.horizontalMeters * fraction;
+      if (meters - start < cameraConfig.node_snap_m) meters = start;
+      if (start + link.horizontalMeters - meters < cameraConfig.node_snap_m) meters = start + link.horizontalMeters;
+      if (best === null || Math.abs(meters - previousMeters) < Math.abs(best - previousMeters)) best = meters;
+    }
+    start += link.horizontalMeters;
+  });
+  return best;
 }
 
 export interface DriveState extends TripPosition {

@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BLE_CHAR_UUID,
   BLE_DEVICE_NAME,
+  BLE_RELAY_UUID,
   BLE_SERVICE_UUID,
+  type BoxPosition,
 } from '../lib/zeroDrain';
 
 interface BleCharacteristicLike extends EventTarget {
   value?: DataView;
   startNotifications: () => Promise<BleCharacteristicLike>;
+  writeValueWithResponse: (value: BufferSource) => Promise<void>;
 }
 
 interface BleServiceLike {
@@ -48,18 +51,29 @@ export function parseTelemetry(raw: string): BleTelemetryPayload {
   return { tempC, slopeDeg };
 }
 
-export function useEsp32Ble(onData: (payload: BleTelemetryPayload) => void) {
+/** 휴대폰이 보낸 위치 "x,y,방향"(예: 285,385,90). 모양이 다르면 null. */
+export function parsePosition(raw: string): BoxPosition | null {
+  const values = raw.split(',').map(Number);
+  if (values.length !== 3 || !values.every(Number.isFinite)) return null;
+  return { x: values[0], y: values[1], headingDeg: values[2] };
+}
+
+export function useEsp32Ble(onData: (payload: BleTelemetryPayload) => void, onPosition: (box: BoxPosition) => void) {
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const onDataRef = useRef(onData);
+  const onPositionRef = useRef(onPosition);
+  const relayRef = useRef<BleCharacteristicLike | null>(null);
+  const writingRef = useRef(false);
   const deviceRef = useRef<BleDeviceLike | null>(null);
   const charRef = useRef<BleCharacteristicLike | null>(null);
   const listenerRef = useRef<((ev: Event) => void) | null>(null);
 
   useEffect(() => {
     onDataRef.current = onData;
-  }, [onData]);
+    onPositionRef.current = onPosition;
+  }, [onData, onPosition]);
 
   const disconnect = useCallback(() => {
     if (charRef.current && listenerRef.current) {
@@ -70,6 +84,7 @@ export function useEsp32Ble(onData: (payload: BleTelemetryPayload) => void) {
     }
     deviceRef.current = null;
     charRef.current = null;
+    relayRef.current = null;
     listenerRef.current = null;
     setConnected(false);
     setMessage(null);
@@ -118,9 +133,19 @@ export function useEsp32Ble(onData: (payload: BleTelemetryPayload) => void) {
 
       characteristic.addEventListener('characteristicvaluechanged', handleChanged);
       device.addEventListener('gattserverdisconnected', () => {
+        relayRef.current = null;
         setConnected(false);
         setMessage('센서 연결이 끊겼어요. 다시 연결하거나 직접 입력하세요.');
       });
+
+      const relay = await service.getCharacteristic(BLE_RELAY_UUID);
+      await relay.startNotifications();
+      relay.addEventListener('characteristicvaluechanged', (event) => {
+        const value = (event.target as BleCharacteristicLike).value;
+        const box = value && parsePosition(new TextDecoder().decode(value));
+        if (box) onPositionRef.current(box);
+      });
+      relayRef.current = relay;
 
       deviceRef.current = device;
       charRef.current = characteristic;
@@ -135,5 +160,23 @@ export function useEsp32Ble(onData: (payload: BleTelemetryPayload) => void) {
     }
   }, [connected, disconnect]);
 
-  return { connected, connecting, message, connect, disconnect };
+  /** 블루투스는 한 번에 하나만 쓸 수 있어, 앞의 쓰기가 끝나지 않았으면 이번 것은 버린다. */
+  const write = useCallback(async (text: string) => {
+    if (!relayRef.current || writingRef.current) return false;
+    writingRef.current = true;
+    try {
+      await relayRef.current.writeValueWithResponse(new TextEncoder().encode(text));
+      return true;
+    } catch {
+      return false;
+    } finally {
+      writingRef.current = false;
+    }
+  }, []);
+
+  const sendPosition = useCallback((box: BoxPosition) => write([box.x, box.y, box.headingDeg].map(Math.round).join(',')), [write]);
+  /** 상자를 평평한 곳에 두고 부르면 그 자세가 기울기 0도가 된다. */
+  const levelBox = useCallback(() => write('level'), [write]);
+
+  return { connected, connecting, message, connect, disconnect, sendPosition, levelBox };
 }
