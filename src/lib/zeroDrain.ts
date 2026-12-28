@@ -91,7 +91,7 @@ function profileOf(link: Link): number[][] {
 
 export interface TripPosition { x: number; y: number; headingDeg: number; slopeDeg: number; spentWh: number; nextNode: string; nodesPassed: number }
 
-/** 경로 위 meters 지점의 위치·설계 경사·여기까지 쓴 에너지. O(구간 수). */
+/** 경로 위 meters 지점의 위치·맵 경사·여기까지 쓴 에너지. O(구간 수). */
 export function positionAt(path: string[], meters: number, vehicle: DemoVehicle = DEFAULT_VEHICLE): TripPosition {
   const vehiclePhysics = {...physics, ...vehicle};
   const links = linksOf(path);

@@ -24,7 +24,7 @@ export function RouteMap({origin, dest, path, dimmedPath, marker, headingDeg = 0
           const a = nodeOf(edge.from), b = nodeOf(edge.to), x = (a.x_mm + b.x_mm) / 2, y = (a.y_mm + b.y_mm) / 2;
           return (
             <g key={edge.module}>
-              <rect x={x - 58} y={y - 20} width="116" height="40" rx="12" fill="#ffe4e6" stroke="#e11d48" strokeWidth="3" />
+              <rect x={x - 70} y={y - 20} width="140" height="40" rx="12" fill="#ffe4e6" stroke="#e11d48" strokeWidth="3" />
               <text x={x} y={y + 9} textAnchor="middle" fontSize="25" fontWeight="800" fill="#be123c">언덕 {edge.angle_deg}°</text>
             </g>
           );

@@ -102,7 +102,7 @@ export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected
       )}
       <div className="grid grid-cols-3 gap-2.5 tabular-nums">
         <div className={cell}>
-          <div className="text-xs font-bold text-slate-600">맵 설계 경사</div>
+          <div className="text-xs font-bold text-slate-600">맵 경사</div>
           <div className="text-base font-extrabold mt-1">{slopeText(state.slopeDeg)}</div>
         </div>
         <div className={cell}>
