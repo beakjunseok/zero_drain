@@ -137,10 +137,18 @@ GitHub에서 파일을 누르면 3D로 돌려 볼 수 있습니다.
 
 상자 회로는 완성했고, USB 전원으로 온도·기울기 센서를 시험했습니다. 배터리로 켜는 시험은 남았습니다.
 
-<img src="docs/circuits/circuit_product.png" width="640" alt="상자 회로도: 배터리, MP1584, ESP32, 기울기 센서, 온도 센서">
+**상자 회로**
+
+<img src="docs/circuits/wiring_box.png" width="640" alt="상자 배선 그림: 18650 배터리 2개, MP1584, ESP32, MPU-6050 기울기 센서, DS18B20 온도 센서">
+
+**배터리 온도 실험 회로**
+
+<img src="docs/circuits/wiring_experiment.png" width="640" alt="실험 배선 그림: 18650 셀 1개, 4.7Ω 저항, INA219 전류 센서, ESP32, DS18B20 온도 센서">
+
+그림에는 일반 저항 모양으로 그려져 있지만, 실제 실험에는 **4.7Ω 5W 시멘트 저항**을 썼습니다.
 
 - [상자 코드와 센서 시험 결과](firmware/README.md)
-- [배터리 실험용 회로도](docs/circuits/circuit_experiment.png)
+- 선만 간단히 그린 회로도: [상자](docs/circuits/circuit_product.png), [배터리 실험](docs/circuits/circuit_experiment.png)
 - [맵 인쇄 파일 (PDF)](assets/print/zero_drain_map_print.pdf), [맵 설계와 시연 상황 13가지](docs/map_v4_design.md)
 
 ## 실행
