@@ -133,6 +133,16 @@ GitHub에서 파일을 누르면 3D로 돌려 볼 수 있습니다.
 - [몸통](assets/stl/box_body.stl), [선반](assets/stl/box_shelf.stl), [배터리 서랍](assets/stl/box_drawer.stl), [뚜껑](assets/stl/box_lid.stl)
 - [STL을 만드는 파이썬 코드](tools/build_box_stl.py): 부품을 자로 잰 크기로 만들고, 부품끼리 겹치지 않는지 검사합니다.
 
+## 회로와 맵
+
+상자 회로는 완성했고, USB 전원으로 온도·기울기 센서를 시험했습니다. 배터리로 켜는 시험은 남았습니다.
+
+<img src="docs/circuits/circuit_product.png" width="640" alt="상자 회로도: 배터리, MP1584, ESP32, 기울기 센서, 온도 센서">
+
+- [상자 코드와 센서 시험 결과](firmware/README.md)
+- [배터리 실험용 회로도](docs/circuits/circuit_experiment.png)
+- [맵 인쇄 파일 (PDF)](assets/print/zero_drain_map_print.pdf), [맵 설계와 시연 상황 13가지](docs/map_v4_design.md)
+
 ## 실행
 
 ```
