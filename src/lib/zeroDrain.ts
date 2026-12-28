@@ -2,6 +2,7 @@
 import mapData from '../data/map.json';
 import physics from '../config/physics.json';
 import vehicleData from '../config/vehicles.json';
+import airDrag from '../../experiments/air_drag_reference.json';
 import {buildGraph, calculateSegmentEnergyWh, decideRoute, usableRatio} from '../routing/routeDecision.js';
 
 export type ScreenId = 'start' | 'compare' | 'drive' | 'verify';
@@ -140,4 +141,18 @@ export function driveStateAt(plan: TripPlan, startWh: number, meters: number, te
 export function computedRangeKm(vehicle: Pick<Vehicle, 'battery_wh' | 'total_mass_kg'>): number {
   const force = physics.rolling_resistance * vehicle.total_mass_kg * physics.gravity;
   return vehicle.battery_wh * 3600 * physics.motor_efficiency / force / 1000;
+}
+
+export const AIR_DRAG = airDrag;
+export interface EnergyShare { climbWh: number; rollingWh: number; airWh: number; totalWh: number }
+
+/** 최단경로 에너지를 오르막·구름 저항·공기 저항 몫으로 나눈다. speedKmh가 0이면 공기 저항을 뺀 값. */
+export function energyShareOf(from: string, to: string, speedKmh: number): EnergyShare {
+  const links = linksOf(decide(from, to, 0, 20).route.path);
+  const sum = (pick: (link: Link) => number) => links.reduce((total, link) => total + pick(link), 0);
+  const rollingWh = sum(link => calculateSegmentEnergyWh({...link, climbMeters: 0}, physics));
+  const climbWh = sum(link => calculateSegmentEnergyWh(link, physics)) - rollingWh;
+  const dragNewton = airDrag.aero_drag_coefficient_newton_per_kmh_squared * speedKmh ** 2;
+  const airWh = dragNewton * sum(link => link.surfaceMeters) / physics.motor_efficiency / 3600;
+  return {climbWh, rollingWh, airWh, totalWh: climbWh + rollingWh + airWh};
 }

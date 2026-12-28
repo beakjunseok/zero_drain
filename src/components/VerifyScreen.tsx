@@ -1,4 +1,4 @@
-import {PHYSICS, VERIFIED_VEHICLES, computedRangeKm, getKT} from '../lib/zeroDrain';
+import {AIR_DRAG, PHYSICS, VERIFIED_VEHICLES, computedRangeKm, energyShareOf, getKT} from '../lib/zeroDrain';
 import {ScreenHeader} from './ScreenHeader';
 
 const card = 'rounded-2xl border-2 border-[#111827] bg-white p-4';
@@ -27,6 +27,37 @@ function RangeTable() {
   );
 }
 
+/** 거리가 같은 두 길(498m)의 에너지. 공기 저항을 뺀 값과 넣은 값을 나란히 보인다. */
+function SameDistanceTable() {
+  const rows = [0, ...AIR_DRAG.speeds_kmh].map(speed => ({
+    speed, flat: energyShareOf('SHOP', 'LIBRARY', speed), hill: energyShareOf('SHOP', 'MALL', speed),
+  }));
+  const {climbWh, rollingWh} = rows[0].hill;
+  return (
+    <>
+      <table className="w-full text-center text-xs tabular-nums">
+        <thead>
+          <tr className="border-b-2 border-[#111827]">
+            <th className="py-2 text-left">공기 저항</th><th>도서관<br />평지</th><th>상가<br />언덕 7 m</th><th>차이</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({speed, flat, hill}) => (
+            <tr key={speed} className={`border-b border-slate-200 ${speed ? '' : 'font-extrabold bg-rose-50'}`}>
+              <td className="py-2 text-left">{speed ? `넣음, ${speed} km/h` : '뺌 (앱 계산)'}</td>
+              <td>{flat.totalWh.toFixed(1)} Wh</td><td>{hill.totalWh.toFixed(1)} Wh</td><td>{(hill.totalWh - flat.totalWh).toFixed(1)} Wh</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-[11px] text-slate-700 leading-relaxed mt-2">
+        언덕길은 오르막에 {climbWh.toFixed(1)} Wh, 구름 저항에 {rollingWh.toFixed(1)} Wh가 들어요. 공기 저항을 넣으면 두 길 모두 늘지만, 언덕 때문에 생기는 차이는 거의 그대로예요.
+        공기 저항 계수는 <a className="underline" href={AIR_DRAG.source_url} target="_blank" rel="noreferrer">EU 134/2014</a> 시험용 값(150 kg)이라 실제 오토바이와 다를 수 있어요.
+      </p>
+    </>
+  );
+}
+
 function TemperatureChart({tempC}: {tempC: number}) {
   const x = (t: number) => 40 + (Math.max(-20, Math.min(25, t)) + 20) / 45 * 250;
   const y = (ratio: number) => 110 - (ratio - 0.5) / 0.5 * 90;
@@ -47,6 +78,7 @@ export function VerifyScreen({tempC, onBack}: {tempC: number; onBack: () => void
   return (
     <div className="flex flex-col flex-1 gap-4">
       <ScreenHeader title="공식 검증" onBack={onBack} />
+      <section className={card}><h3 className="text-xs font-extrabold mb-2">같은 498 m, 필요한 에너지</h3><SameDistanceTable /></section>
       <section className={card}><h3 className="text-xs font-extrabold mb-2">계산과 공인 주행거리</h3><RangeTable /></section>
       <section className={card}>
         <h3 className="text-xs font-extrabold mb-2">온도별 쓸 수 있는 비율 (예시 값)</h3>

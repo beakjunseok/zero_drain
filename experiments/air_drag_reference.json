@@ -1,0 +1,10 @@
+{
+  "note": "비교 계산에만 쓴다. 앱의 경로 판단(physics.json, routeDecision.js)에는 들어가지 않는다.",
+  "aero_drag_coefficient_newton_per_kmh_squared": 0.0223,
+  "equivalent_inertia_mass_kg": 150,
+  "formula": "공기 저항(N) = b × 속력(km/h)²",
+  "source": "Commission Delegated Regulation (EU) No 134/2014, Annex II, Appendix 5 (L-category 차량 시험용 표의 150 kg 행)",
+  "source_url": "https://www.legislation.gov.uk/eur/2014/134/adopted",
+  "limitation": "차종과 상관없이 질량으로 정한 시험용 값. 배달통을 단 실제 오토바이의 측정값이 아님.",
+  "speeds_kmh": [30, 40, 50]
+}
