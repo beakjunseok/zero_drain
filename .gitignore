@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+.env
+firmware/config_local.h
+__pycache__/
+*.pyc
+.venv/
+제출/

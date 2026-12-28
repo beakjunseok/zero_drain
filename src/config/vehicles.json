@@ -1,0 +1,4 @@
+{
+  "note": "공식 제원으로 확인한 차종만 넣는다. source_url이 없으면 검증 화면에 나오지 않는다. 항목 예: {name, total_mass_kg, battery_wh, certified_range_km, source_url}",
+  "vehicles": []
+}

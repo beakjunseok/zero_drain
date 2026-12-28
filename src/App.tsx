@@ -1,0 +1,179 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CompareScreen } from './components/CompareScreen';
+import { DriveScreen } from './components/DriveScreen';
+import { StartScreen } from './components/StartScreen';
+import { VerifyScreen } from './components/VerifyScreen';
+import { useEsp32Ble } from './hooks/useEsp32Ble';
+import {
+  batteryToWh,
+  decide,
+  driveStateAt,
+  type ScreenId,
+  type TripPlan,
+} from './lib/zeroDrain';
+
+const DRIVE_TICK_MS = 100;
+/** 화면에서 1초에 40m 이동(약 30km/h의 5배속). */
+const DRIVE_METERS_PER_TICK = 4;
+
+export default function App() {
+  const [screen, setScreen] = useState<ScreenId>('start');
+  const [origin, setOrigin] = useState('SHOP');
+  const [dest, setDest] = useState('MALL');
+  const [batteryPct, setBatteryPct] = useState(0.8);
+  const [tempC, setTempC] = useState(-5);
+  const [sensorSlopeDeg, setSensorSlopeDeg] = useState<number | null>(null);
+  const [viaStation, setViaStation] = useState(false);
+  const [plan, setPlan] = useState<TripPlan>({ path: ['SHOP'], stationId: null });
+  const [drivenMeters, setDrivenMeters] = useState(0);
+  const [alertDismissed, setAlertDismissed] = useState(false);
+  const [endModalOpen, setEndModalOpen] = useState(false);
+
+  const ble = useEsp32Ble(useCallback((payload) => {
+    if (payload.tempC !== null) setTempC(payload.tempC);
+    setSensorSlopeDeg(payload.slopeDeg);
+  }, []));
+
+  const decision = useMemo(() => decide(origin, dest, batteryToWh(batteryPct), tempC), [origin, dest, batteryPct, tempC]);
+  const driveState = useMemo(() => driveStateAt(plan, batteryToWh(batteryPct), drivenMeters, tempC), [plan, batteryPct, drivenMeters, tempC]);
+  const waitingForChoice = driveState.isShort && !driveState.arrived && !alertDismissed;
+
+  /** 모의 주행. 경고가 떠 있거나 종료 확인 중이면 멈춘다. */
+  useEffect(() => {
+    if (screen !== 'drive' || driveState.arrived || waitingForChoice || endModalOpen) return;
+    const timer = window.setInterval(() => setDrivenMeters((meters) => meters + DRIVE_METERS_PER_TICK), DRIVE_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [screen, driveState.arrived, waitingForChoice, endModalOpen]);
+
+  const handleSwapPlaces = () => {
+    setOrigin(dest);
+    setDest(origin);
+  };
+
+  const handleStartDrive = (nextPlan: TripPlan) => {
+    setPlan(nextPlan);
+    setDrivenMeters(0);
+    setAlertDismissed(false);
+    setScreen('drive');
+  };
+
+  /** 지나온 길은 그대로 두고, 다음 갈림길부터 교환소를 거치는 길로 바꾼다. */
+  const handleReroute = () => {
+    const { reroute, nodesPassed } = driveState;
+    if (!reroute?.swapPath || !reroute.chosen) return;
+    setPlan({ path: [...plan.path.slice(0, nodesPassed), ...reroute.swapPath], stationId: reroute.chosen.station.id });
+  };
+
+  const handleApplyDriveTemp = (nextTemp: number) => {
+    setTempC(nextTemp);
+    setAlertDismissed(false);
+  };
+
+  const handleConfirmEndDrive = () => {
+    setEndModalOpen(false);
+    setScreen('start');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f1f5f9] text-[#111827] flex flex-col items-center justify-center p-0 sm:p-4">
+      {/* Mobile Phone Frame */}
+      <div className="w-full max-w-[400px] min-h-screen sm:min-h-[760px] sm:h-[780px] bg-white sm:rounded-[2.25rem] sm:border-[6px] sm:border-[#111827] sm:shadow-[0_20px_50px_rgba(15,23,42,0.14)] flex flex-col overflow-hidden relative">
+        {/* Top Status Bar */}
+        <div className="h-7 bg-white flex items-center justify-between px-6 pt-1.5 text-[10px] font-bold text-slate-400 shrink-0 select-none">
+          <span>Zero Drain</span>
+          <span>팀 쿼드 코어</span>
+        </div>
+
+        <main className="flex-1 flex flex-col px-5 pt-2 pb-5 overflow-y-auto">
+          {screen === 'start' && (
+            <StartScreen
+              batteryPct={batteryPct}
+              tempC={tempC}
+              origin={origin}
+              dest={dest}
+              bleConnected={ble.connected}
+              bleConnecting={ble.connecting}
+              bleMessage={ble.message}
+              onConnectBle={ble.connect}
+              onChangeBattery={setBatteryPct}
+              onChangeTemp={setTempC}
+              onChangeOrigin={setOrigin}
+              onChangeDest={setDest}
+              onSwapPlaces={handleSwapPlaces}
+              onGoCompare={() => {
+                setViaStation(false);
+                setScreen('compare');
+              }}
+              onGoVerify={() => setScreen('verify')}
+            />
+          )}
+          {screen === 'compare' && (
+            <CompareScreen
+              origin={origin}
+              dest={dest}
+              tempC={tempC}
+              decision={decision}
+              viaStation={viaStation}
+              onChangeViaStation={setViaStation}
+              onStartDrive={handleStartDrive}
+              onBack={() => setScreen('start')}
+            />
+          )}
+          {screen === 'drive' && (
+            <DriveScreen
+              plan={plan}
+              state={driveState}
+              tempC={tempC}
+              sensorSlopeDeg={sensorSlopeDeg}
+              sensorConnected={ble.connected}
+              alertDismissed={alertDismissed}
+              onApplyTemp={handleApplyDriveTemp}
+              onReroute={handleReroute}
+              onDismissAlert={() => setAlertDismissed(true)}
+              onOpenEndModal={() => setEndModalOpen(true)}
+            />
+          )}
+          {screen === 'verify' && <VerifyScreen tempC={tempC} onBack={() => setScreen('start')} />}
+        </main>
+
+        {/* Custom Confirmation Modal */}
+        {endModalOpen && (
+          <div
+            className="absolute inset-0 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-5 z-50"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="end-modal-title"
+          >
+            <div className="w-full max-w-[290px] rounded-2xl border-2 border-[#111827] bg-white p-5 text-center space-y-3.5 shadow-xl">
+              <div
+                id="end-modal-title"
+                className="text-sm font-extrabold text-[#111827]"
+              >
+                주행을 종료할까요?
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                시작 화면으로 돌아가며, 출발·도착 설정은 유지됩니다.
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleConfirmEndDrive}
+                  className="min-h-[44px] py-2 rounded-xl border-2 border-[#111827] bg-[#fce7f3] hover:bg-[#fbcfe8] text-xs font-extrabold text-[#111827] transition cursor-pointer"
+                >
+                  종료
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEndModalOpen(false)}
+                  className="min-h-[44px] py-2 rounded-xl border-2 border-[#111827] bg-white hover:bg-slate-100 text-xs font-extrabold text-[#111827] transition cursor-pointer"
+                >
+                  계속 주행
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

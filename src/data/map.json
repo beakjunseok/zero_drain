@@ -1,0 +1,564 @@
+{
+  "version": 4,
+  "units": "mm, x는 동쪽, y는 남쪽(아래)으로 증가, z는 위",
+  "scale": {
+    "real_meters_per_map_mm": 1.0
+  },
+  "map_size_mm": [
+    840.0,
+    600.0
+  ],
+  "tile_size_mm": [
+    280.0,
+    200.0
+  ],
+  "grid": [
+    3,
+    3
+  ],
+  "road_width_mm": 80.0,
+  "plank_width_mm": 90.0,
+  "woodrock_thickness_mm": 5.0,
+  "surface_board_thickness_mm": 2.0,
+  "junction_clearance_mm": 62.0,
+  "nodes": [
+    {
+      "id": "SHOP",
+      "x_mm": 80.0,
+      "y_mm": 350.0,
+      "z_mm": 0.0,
+      "name": "치킨집",
+      "kind": "start",
+      "station": null
+    },
+    {
+      "id": "PARK",
+      "x_mm": 285.0,
+      "y_mm": 385.0,
+      "z_mm": 0.0,
+      "name": "공원",
+      "kind": null,
+      "station": null
+    },
+    {
+      "id": "STATION_B",
+      "x_mm": 115.0,
+      "y_mm": 90.0,
+      "z_mm": 0.0,
+      "name": "교환소 B",
+      "kind": "station",
+      "station": "B"
+    },
+    {
+      "id": "SCHOOL",
+      "x_mm": 330.0,
+      "y_mm": 80.0,
+      "z_mm": 0.0,
+      "name": "학교",
+      "kind": "destination",
+      "station": null
+    },
+    {
+      "id": "MALL",
+      "x_mm": 459.0,
+      "y_mm": 153.0,
+      "z_mm": 0.0,
+      "name": "상가",
+      "kind": "destination",
+      "station": null
+    },
+    {
+      "id": "LIBRARY",
+      "x_mm": 575.0,
+      "y_mm": 385.0,
+      "z_mm": 0.0,
+      "name": "도서관",
+      "kind": "destination",
+      "station": null
+    },
+    {
+      "id": "STATION_A",
+      "x_mm": 420.0,
+      "y_mm": 500.0,
+      "z_mm": 0.0,
+      "name": "교환소 A",
+      "kind": "station",
+      "station": "A"
+    },
+    {
+      "id": "STATION_C",
+      "x_mm": 700.0,
+      "y_mm": 130.0,
+      "z_mm": 0.0,
+      "name": "교환소 C",
+      "kind": "station",
+      "station": "C"
+    },
+    {
+      "id": "APARTMENT",
+      "x_mm": 700.0,
+      "y_mm": 500.0,
+      "z_mm": 15.0,
+      "name": "아파트",
+      "kind": "destination",
+      "station": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "SHOP",
+      "to": "STATION_B",
+      "kind": "through_hill",
+      "module": "H1",
+      "angle_deg": 7.0,
+      "horizontal_length_mm": 262.35,
+      "surface_length_mm": 263.2,
+      "climb_mm_from_to": 7.0,
+      "descent_mm_from_to": 7.0,
+      "elevation_change_mm": 0,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          62.0,
+          0
+        ],
+        [
+          119.01,
+          7.0
+        ],
+        [
+          143.33,
+          7.0
+        ],
+        [
+          200.35,
+          0
+        ],
+        [
+          262.35,
+          0
+        ]
+      ]
+    },
+    {
+      "from": "STATION_B",
+      "to": "SCHOOL",
+      "kind": "flat",
+      "module": null,
+      "angle_deg": 0.0,
+      "horizontal_length_mm": 215.23,
+      "surface_length_mm": 215.2,
+      "climb_mm_from_to": 0.0,
+      "descent_mm_from_to": 0.0,
+      "elevation_change_mm": 0,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          215.23,
+          0
+        ]
+      ]
+    },
+    {
+      "from": "SCHOOL",
+      "to": "MALL",
+      "kind": "flat",
+      "module": null,
+      "angle_deg": 0.0,
+      "horizontal_length_mm": 148.22,
+      "surface_length_mm": 148.2,
+      "climb_mm_from_to": 0.0,
+      "descent_mm_from_to": 0.0,
+      "elevation_change_mm": 0,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          148.22,
+          0
+        ]
+      ]
+    },
+    {
+      "from": "SHOP",
+      "to": "PARK",
+      "kind": "flat",
+      "module": null,
+      "angle_deg": 0.0,
+      "horizontal_length_mm": 207.97,
+      "surface_length_mm": 208.0,
+      "climb_mm_from_to": 0.0,
+      "descent_mm_from_to": 0.0,
+      "elevation_change_mm": 0,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          207.97,
+          0
+        ]
+      ]
+    },
+    {
+      "from": "PARK",
+      "to": "MALL",
+      "kind": "through_hill",
+      "module": "H2",
+      "angle_deg": 7.0,
+      "horizontal_length_mm": 290.0,
+      "surface_length_mm": 290.9,
+      "climb_mm_from_to": 7.0,
+      "descent_mm_from_to": 7.0,
+      "elevation_change_mm": 0,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          90.0,
+          0
+        ],
+        [
+          147.01,
+          7.0
+        ],
+        [
+          170.99,
+          7.0
+        ],
+        [
+          228.0,
+          0
+        ],
+        [
+          290.0,
+          0
+        ]
+      ]
+    },
+    {
+      "from": "PARK",
+      "to": "LIBRARY",
+      "kind": "flat",
+      "module": null,
+      "angle_deg": 0.0,
+      "horizontal_length_mm": 290.0,
+      "surface_length_mm": 290.0,
+      "climb_mm_from_to": 0.0,
+      "descent_mm_from_to": 0.0,
+      "elevation_change_mm": 0,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          290.0,
+          0
+        ]
+      ]
+    },
+    {
+      "from": "PARK",
+      "to": "STATION_A",
+      "kind": "flat",
+      "module": null,
+      "angle_deg": 0.0,
+      "horizontal_length_mm": 177.34,
+      "surface_length_mm": 177.3,
+      "climb_mm_from_to": 0.0,
+      "descent_mm_from_to": 0.0,
+      "elevation_change_mm": 0,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          177.34,
+          0
+        ]
+      ]
+    },
+    {
+      "from": "STATION_A",
+      "to": "APARTMENT",
+      "kind": "plateau_ramp",
+      "module": "RW",
+      "angle_deg": 7.0,
+      "horizontal_length_mm": 280.0,
+      "surface_length_mm": 280.9,
+      "climb_mm_from_to": 15.0,
+      "descent_mm_from_to": 0.0,
+      "elevation_change_mm": 15.0,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          62.83,
+          0
+        ],
+        [
+          185.0,
+          15.0
+        ],
+        [
+          280.0,
+          15.0
+        ]
+      ]
+    },
+    {
+      "from": "MALL",
+      "to": "STATION_C",
+      "kind": "flat",
+      "module": null,
+      "angle_deg": 0.0,
+      "horizontal_length_mm": 242.1,
+      "surface_length_mm": 242.1,
+      "climb_mm_from_to": 0.0,
+      "descent_mm_from_to": 0.0,
+      "elevation_change_mm": 0,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          242.1,
+          0
+        ]
+      ]
+    },
+    {
+      "from": "LIBRARY",
+      "to": "STATION_C",
+      "kind": "flat",
+      "module": null,
+      "angle_deg": 0.0,
+      "horizontal_length_mm": 283.99,
+      "surface_length_mm": 284.0,
+      "climb_mm_from_to": 0.0,
+      "descent_mm_from_to": 0.0,
+      "elevation_change_mm": 0,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          283.99,
+          0
+        ]
+      ]
+    }
+  ],
+  "modules": {
+    "H1": {
+      "id": "H1",
+      "from": "SHOP",
+      "to": "STATION_B",
+      "angle_deg": 7.0,
+      "height_mm": 7.0,
+      "kind": "through_hill",
+      "link_length_mm": 262.35,
+      "start_offset_mm": 62.0,
+      "ramp_run_mm": 57.01,
+      "ramp_length_mm": 57.4,
+      "top_length_mm": 24.32,
+      "top_block_sheets": 1.4,
+      "box_fits_on_ramp": false,
+      "rail_height_mm": 5.0,
+      "rail_base_mm": 40.6,
+      "low_end_bevel_mm": 16.3,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          62.0,
+          0
+        ],
+        [
+          119.01,
+          7.0
+        ],
+        [
+          143.33,
+          7.0
+        ],
+        [
+          200.35,
+          0
+        ],
+        [
+          262.35,
+          0
+        ]
+      ]
+    },
+    "H2": {
+      "id": "H2",
+      "from": "PARK",
+      "to": "MALL",
+      "angle_deg": 7.0,
+      "height_mm": 7.0,
+      "start_offset_mm": 90.0,
+      "kind": "through_hill",
+      "link_length_mm": 290.0,
+      "ramp_run_mm": 57.01,
+      "ramp_length_mm": 57.4,
+      "top_length_mm": 23.98,
+      "top_block_sheets": 1.4,
+      "box_fits_on_ramp": false,
+      "rail_height_mm": 5.0,
+      "rail_base_mm": 40.6,
+      "low_end_bevel_mm": 16.3,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          90.0,
+          0
+        ],
+        [
+          147.01,
+          7.0
+        ],
+        [
+          170.99,
+          7.0
+        ],
+        [
+          228.0,
+          0
+        ],
+        [
+          290.0,
+          0
+        ]
+      ]
+    },
+    "RW": {
+      "id": "RW",
+      "from": "STATION_A",
+      "to": "APARTMENT",
+      "angle_deg": 7.0,
+      "kind": "plateau_ramp",
+      "link_length_mm": 280.0,
+      "height_mm": 15.0,
+      "low_end_offset_mm": 62.83,
+      "high_end_offset_mm": 185.0,
+      "ramp_run_mm": 122.17,
+      "ramp_length_mm": 123.1,
+      "landing_mm": 95.0,
+      "box_fits_on_ramp": true,
+      "rail_height_mm": 13.0,
+      "rail_base_mm": 105.8,
+      "low_end_bevel_mm": 16.3,
+      "profile": [
+        [
+          0,
+          0
+        ],
+        [
+          62.83,
+          0
+        ],
+        [
+          185.0,
+          15.0
+        ],
+        [
+          280.0,
+          15.0
+        ]
+      ]
+    }
+  },
+  "plateau": {
+    "id": "PLATEAU",
+    "node": "APARTMENT",
+    "x_mm": 605.0,
+    "y_mm": 450.0,
+    "width_mm": 175.0,
+    "depth_mm": 150.0,
+    "height_mm": 15.0
+  },
+  "default_route": {
+    "start": "SHOP",
+    "destination": "MALL"
+  },
+  "corner_markers": [
+    {
+      "id": 1,
+      "dictionary": "DICT_4X4_50",
+      "size_mm": 40.0,
+      "z_mm": 0.0,
+      "center_mm": [
+        28.0,
+        28.0
+      ]
+    },
+    {
+      "id": 2,
+      "dictionary": "DICT_4X4_50",
+      "size_mm": 40.0,
+      "z_mm": 0.0,
+      "center_mm": [
+        812.0,
+        28.0
+      ]
+    },
+    {
+      "id": 3,
+      "dictionary": "DICT_4X4_50",
+      "size_mm": 40.0,
+      "z_mm": 0.0,
+      "center_mm": [
+        28.0,
+        572.0
+      ]
+    },
+    {
+      "id": 4,
+      "dictionary": "DICT_4X4_50",
+      "size_mm": 40.0,
+      "z_mm": 0.0,
+      "center_mm": [
+        812.0,
+        572.0
+      ]
+    }
+  ],
+  "box": {
+    "marker": {
+      "id": 0,
+      "dictionary": "DICT_4X4_50",
+      "size_mm": 40.0
+    },
+    "top_size_mm": [
+      60.0,
+      100.0
+    ],
+    "height_mm": 72.0,
+    "turn_radius_mm": 60.5
+  },
+  "notes": "각도·높이는 설계값. 조립 후 우드락 두께·경사 각도를 실측해 THROUGH_HILLS·PLATEAU를 고치고 다시 생성할 것. profile은 [from 노드에서 수평 거리, 윗면 높이] 목록."
+}
