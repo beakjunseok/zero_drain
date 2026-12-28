@@ -1,7 +1,7 @@
 {
   "camera_height_mm": 1200,
-  "processing_width_px": 1280,
-  "detection_period_ms": 120,
+  "processing_width_px": 1920,
+  "detection_period_ms": 200,
   "smoothing": 0.5,
   "off_route_mm": 45,
   "node_snap_m": 20

@@ -50,8 +50,15 @@ function markerCenter([a, b, c, d]) {
   return {x: a.x + t * (c.x - a.x), y: a.y + t * (c.y - a.y)};
 }
 
+/** 빨간색 성분만 남긴 영상. 상자의 빨간 테이프가 흰색처럼 밝아져 검은 마커 테두리와 붙어 보이지 않는다. */
+function keepRedOnly(image) {
+  const data = new Uint8ClampedArray(image.data);
+  for (let i = 0; i < data.length; i += 4) data[i + 1] = data[i + 2] = data[i];
+  return {width: image.width, height: image.height, data};
+}
+
 /**
- * detect(영상)를 부를 때마다 {cornersSeen, calibrated, box}를 준다.
+ * detect(영상)를 부를 때마다 {cornersSeen, calibrated, boxSeen, box}를 준다. boxSeen은 맵을 못 찾았어도 상자 마커가 보이면 참.
  * 네 모서리가 한 번 다 보이면 변환을 기억하므로, 손이 모서리를 잠깐 가려도 계속 추적한다(카메라는 고정).
  */
 export function createBoxTracker(cameraHeightMm) {
@@ -74,12 +81,16 @@ export function createBoxTracker(cameraHeightMm) {
   }
 
   return function detect(image) {
-    const markers = new Map(detector.detect(image).map(marker => [marker.id, marker.corners]));
+    const markers = new Map(detector.detect(keepRedOnly(image)).map(marker => [marker.id, marker.corners]));
+    // 빨간 조명 등으로 놓친 마커가 있으면 보통 흑백으로 한 번 더 찾는다
+    if (!markers.has(BOX_ID) || (!homography && markers.size < 5)) {
+      for (const marker of detector.detect(image)) if (!markers.has(marker.id)) markers.set(marker.id, marker.corners);
+    }
     const found = mapData.corner_markers.filter(corner => markers.has(corner.id));
     if (found.length === 4) {
       homography = findHomography(found.map(corner => markerCenter(markers.get(corner.id))), found.map(corner => corner.center_mm)) ?? homography;
     }
     const boxCorners = markers.get(BOX_ID);
-    return {cornersSeen: found.length, calibrated: homography !== null, box: homography && boxCorners ? locateBox(boxCorners, image) : null};
+    return {cornersSeen: found.length, calibrated: homography !== null, boxSeen: Boolean(boxCorners), box: homography && boxCorners ? locateBox(boxCorners, image) : null};
   };
 }
