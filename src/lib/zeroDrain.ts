@@ -193,6 +193,9 @@ export function computedRangeKm(vehicle: Pick<Vehicle, 'battery_wh' | 'total_mas
 export const AIR_DRAG = airDrag;
 export interface EnergyShare { climbWh: number; rollingWh: number; airWh: number; totalWh: number }
 
+/** 최단경로에서 올라가는 높이의 합(m). */
+export const climbMetersOf = (from: string, to: string) => decide(from, to, 0, 20).route.climbMeters;
+
 /** 최단경로 에너지를 오르막·구름 저항·공기 저항 몫으로 나눈다. speedKmh가 0이면 공기 저항을 뺀 값. */
 export function energyShareOf(from: string, to: string, speedKmh: number): EnergyShare {
   const links = linksOf(decide(from, to, 0, 20).route.path);

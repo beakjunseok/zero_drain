@@ -1,4 +1,4 @@
-import {AIR_DRAG, PHYSICS, VERIFIED_VEHICLES, computedRangeKm, energyShareOf, getKT} from '../lib/zeroDrain';
+import {AIR_DRAG, PHYSICS, VERIFIED_VEHICLES, climbMetersOf, computedRangeKm, energyShareOf, getKT} from '../lib/zeroDrain';
 import {ScreenHeader} from './ScreenHeader';
 
 const card = 'rounded-2xl border-2 border-[#111827] bg-white p-4';
@@ -38,7 +38,7 @@ function SameDistanceTable() {
       <table className="w-full text-center text-xs tabular-nums">
         <thead>
           <tr className="border-b-2 border-[#111827]">
-            <th className="py-2 text-left">공기 저항</th><th>도서관<br />평지</th><th>상가<br />언덕 7 m</th><th>차이</th>
+            <th className="py-2 text-left">공기 저항</th><th>도서관<br />평지</th><th>상가<br />언덕 {climbMetersOf('SHOP', 'MALL').toFixed(1)} m</th><th>차이</th>
           </tr>
         </thead>
         <tbody>
