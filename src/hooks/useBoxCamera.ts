@@ -13,42 +13,78 @@ function messageOf(error: unknown): string {
   return '카메라를 켜지 못했어요. 크롬에서 https 주소로 열었는지 확인해 주세요.';
 }
 
+const CAMERA_CHOICE_KEY = 'zero-drain-camera';
+
+/** 저장소를 막아 둔 브라우저에서도 카메라는 켜지도록 실패를 넘긴다. */
+export function readCameraChoice(): string {
+  try { return localStorage.getItem(CAMERA_CHOICE_KEY) ?? ''; } catch { return ''; }
+}
+function saveCameraChoice(deviceId: string) {
+  try { localStorage.setItem(CAMERA_CHOICE_KEY, deviceId); } catch { /* 다음에 다시 고르면 된다 */ }
+}
+
+/** 고른 카메라를 연다. 그 카메라가 빠져 있으면 기본 카메라로 연다. */
+async function openCamera(deviceId: string): Promise<MediaStream> {
+  const size = {width: {ideal: 1920}, height: {ideal: 1080}};
+  const openDefault = () => navigator.mediaDevices.getUserMedia({audio: false, video: {...size, facingMode: {ideal: 'environment'}}});
+  if (!deviceId) return openDefault();
+  try {
+    return await navigator.mediaDevices.getUserMedia({audio: false, video: {...size, deviceId: {exact: deviceId}}});
+  } catch (error) {
+    if (error instanceof DOMException && (error.name === 'OverconstrainedError' || error.name === 'NotFoundError')) return openDefault();
+    throw error;
+  }
+}
+
 /** 카메라를 켜고 정해진 간격마다 상자 위치를 찾아 onBox로 알려 준다. */
 export function useBoxCamera(onBox: (box: BoxPosition) => void) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const wantedRef = useRef(false);
+  // 켜는 도중에 끄거나 다른 카메라를 고르면, 늦게 열린 앞의 카메라를 버리기 위한 번호
+  const requestRef = useRef(0);
   const onBoxRef = useRef(onBox);
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [status, setStatus] = useState<CameraStatus>({cornersSeen: 0, calibrated: false, box: null});
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [cameraId, setCameraId] = useState('');
   onBoxRef.current = onBox;
 
   const stop = useCallback(() => {
-    wantedRef.current = false;
+    requestRef.current++;
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
     setRunning(false);
+    setStatus({cornersSeen: 0, calibrated: false, box: null});
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (deviceId = readCameraChoice()) => {
+    stop();
     setMessage(null);
-    wantedRef.current = true;
+    const request = requestRef.current;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}},
-      });
-      if (!wantedRef.current || !videoRef.current) return stream.getTracks().forEach(track => track.stop());
+      const stream = await openCamera(deviceId);
+      if (request !== requestRef.current || !videoRef.current) return stream.getTracks().forEach(track => track.stop());
       streamRef.current = stream;
       stream.getVideoTracks()[0].addEventListener('ended', () => { stop(); setMessage('카메라가 꺼졌어요. 다시 켜 주세요.'); });
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
       setRunning(true);
+      setCameraId(stream.getVideoTracks()[0].getSettings().deviceId ?? '');
+      // 카메라 이름은 권한을 받은 뒤에만 보인다
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      setCameras(devices.filter(device => device.kind === 'videoinput'));
     } catch (error) {
+      if (request !== requestRef.current) return;
       stop();
       setMessage(messageOf(error));
     }
   }, [stop]);
+
+  const chooseCamera = useCallback((deviceId: string) => {
+    saveCameraChoice(deviceId);
+    void start(deviceId);
+  }, [start]);
 
   useEffect(() => stop, [stop]);
 
@@ -83,5 +119,5 @@ export function useBoxCamera(onBox: (box: BoxPosition) => void) {
     return () => { window.clearInterval(timer); wakeLock?.release().catch(() => {}); };
   }, [running]);
 
-  return {videoRef, running, message, status, start, stop};
+  return {videoRef, running, message, status, cameras, cameraId, start, stop, chooseCamera};
 }

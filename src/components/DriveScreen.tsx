@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import {useState, type ReactNode} from 'react';
 import {getKT, nameOf, type BoxPosition, type DriveState, type TripPlan} from '../lib/zeroDrain';
 import {withDirection} from '../lib/voiceMessages';
 import {BoxCamera} from './BoxCamera';
@@ -27,6 +27,9 @@ const slopeText = (degrees: number) => `${Math.abs(degrees).toFixed(1)}° ${degr
 
 export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected, cameraMode, box, alertDismissed, onChangeCameraMode, onBox, tempSource, demoControls, onReroute, onDismissAlert, onOpenEndModal}: DriveScreenProps) {
   const chosen = state.reroute?.chosen;
+  const [videoRunning, setVideoRunning] = useState(false);
+  // 이 기기의 영상 없이 휴대폰이 위치만 보내 줄 때는 맵에 표시한다
+  const showMap = !cameraMode || (!videoRunning && box !== null);
   const cell = 'rounded-2xl border-2 border-[#111827] bg-white p-3 text-center';
   const choice = 'min-h-[44px] py-2 rounded-xl border-2 border-[#111827] text-xs font-extrabold transition cursor-pointer';
 
@@ -66,8 +69,9 @@ export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected
       </div>
 
       <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1 lg:row-span-2">
-      <RouteMap origin={plan.path[0]} dest={plan.path[plan.path.length - 1]} path={plan.path} marker={box ?? state} headingDeg={box?.headingDeg ?? state.headingDeg} />
-      {cameraMode && !box && <p role="status" className="text-xs font-bold text-center text-slate-600">상자 위치를 기다리는 중이에요. 휴대폰 카메라를 켜고 상자에 연결하세요.</p>}
+      {cameraMode && <BoxCamera onBox={onBox} selectable onRunningChange={setVideoRunning} />}
+      {showMap && <RouteMap origin={plan.path[0]} dest={plan.path[plan.path.length - 1]} path={plan.path} marker={box ?? state} headingDeg={box?.headingDeg ?? state.headingDeg} />}
+      {cameraMode && !box && <p role="status" className="text-xs font-bold text-center text-slate-600">{videoRunning ? '상자를 찾는 중이에요. 네 모서리 마커와 상자 윗면이 모두 보여야 해요.' : '카메라를 켜고, 쓸 카메라에서 휴대폰을 고르세요.'}</p>}
       </div>
 
       <div className="min-w-0 space-y-4 lg:col-start-2">
@@ -91,13 +95,6 @@ export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected
       <div className="rounded-2xl border-2 border-[#111827] bg-white p-3.5">
         <EnergyBar label={plan.stationId && !state.swapped ? '교환소까지' : '쓸 수 있는 양'} usableWh={state.usableWh} needWh={state.needWh} />
       </div>
-
-      {cameraMode && (
-        <details className="text-xs font-bold text-slate-600">
-          <summary className="min-h-[44px] flex items-center cursor-pointer">휴대폰 대신 이 기기 카메라 쓰기</summary>
-          <BoxCamera onBox={onBox} />
-        </details>
-      )}
 
       {demoControls}
       </div>
