@@ -56,7 +56,7 @@ export default function App() {
   const ble = useEsp32Ble(useCallback((payload) => {
     if (payload.tempC !== null) setSensorTempC(payload.tempC);
     setSensorSlopeDeg(payload.slopeDeg);
-  }, []), setBox);
+  }, []), setBox, screen !== 'camera');
 
   /** 새로 연결되면 시연용 온도 대신 센서 온도부터 보여 준다. */
   useEffect(() => { if (ble.connected) setPreferSensorTemp(true); }, [ble.connected]);
@@ -219,6 +219,10 @@ export default function App() {
               tempC={tempC}
               sensorSlopeDeg={sensorSlopeDeg}
               sensorConnected={ble.connected}
+              bleConnecting={ble.connecting}
+              bleReconnecting={ble.reconnecting}
+              bleMessage={ble.message}
+              onConnectBle={ble.connect}
               atStart={atStart}
               box={box}
               phone={phone}

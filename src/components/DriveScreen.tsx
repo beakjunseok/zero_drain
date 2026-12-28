@@ -12,6 +12,10 @@ interface DriveScreenProps {
   tempC: number;
   sensorSlopeDeg: number | null;
   sensorConnected: boolean;
+  bleConnecting: boolean;
+  bleReconnecting: boolean;
+  bleMessage: string | null;
+  onConnectBle: () => void;
   /** 상자가 출발지에 놓여 주행이 시작됐는지 */
   atStart: boolean;
   box: BoxPosition | null;
@@ -27,7 +31,7 @@ interface DriveScreenProps {
 
 const slopeText = (degrees: number) => `${Math.abs(degrees).toFixed(1)}° ${degrees > 0.5 ? '↑' : degrees < -0.5 ? '↓' : '→'}`;
 
-export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected, atStart, box, alertDismissed, onBox, tempSource, demoControls, onReroute, onDismissAlert, onOpenEndModal, phone}: DriveScreenProps) {
+export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected, bleConnecting, bleReconnecting, bleMessage, onConnectBle, atStart, box, alertDismissed, onBox, tempSource, demoControls, onReroute, onDismissAlert, onOpenEndModal, phone}: DriveScreenProps) {
   const chosen = state.reroute?.chosen;
   const [videoRunning, setVideoRunning] = useState(false);
   const [useOwnCamera, setUseOwnCamera] = useState(false);
@@ -90,6 +94,12 @@ export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected
       )}
       </div>
 
+      {!sensorConnected && (
+        <div className="space-y-1.5">
+          <button type="button" onClick={onConnectBle} disabled={bleConnecting} className={`${choice} w-full bg-[#fce7f3] hover:bg-[#fbcfe8] disabled:opacity-60`}>{bleConnecting ? '상자 찾는 중...' : bleReconnecting ? '다시 연결하는 중... (누르면 직접 고르기)' : '상자 연결 (블루투스)'}</button>
+          {bleMessage && <p role="alert" className="text-xs font-semibold text-[#be123c] text-center">{bleMessage}</p>}
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-2.5 tabular-nums">
         <div className={cell}>
           <div className="text-xs font-bold text-slate-600">맵 설계 경사</div>
@@ -97,7 +107,7 @@ export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected
         </div>
         <div className={cell}>
           <div className="text-xs font-bold text-slate-600">센서 기울기</div>
-          <div className="text-base font-extrabold mt-1">{sensorConnected && sensorSlopeDeg !== null ? slopeText(sensorSlopeDeg) : '연결 안 됨'}</div>
+          <div className="text-base font-extrabold mt-1">{sensorConnected && sensorSlopeDeg !== null ? slopeText(sensorSlopeDeg) : sensorConnected ? '센서 오류' : bleReconnecting ? '연결 중' : '연결 안 됨'}</div>
         </div>
         <div className={cell}>
           <div className="text-xs font-bold text-slate-600">{tempSource === 'sensor' ? '센서 온도' : '조절한 온도'}</div>
