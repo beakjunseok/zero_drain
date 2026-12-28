@@ -26,10 +26,16 @@ export function usableRatio(temperature, points) {
   return points[points.length - 1][1];
 }
 
-/** 구간 소모 = (오르막 + 구름 저항) ÷ 모터 효율 − 회수율 × 내리막 위치 에너지. 구간마다 0 미만은 0으로 자른다. */
+/** 정해진 속력으로 일정하게 달릴 때의 공기 저항(N) = 계수 × 속력². 계수 출처: experiments/air_drag_reference.json */
+export function calculateAirDragNewton(physics) {
+  return physics.air_drag_newton_per_kmh_squared * physics.driving_speed_kmh ** 2;
+}
+
+/** 구간 소모 = (오르막 + 구름 저항 + 공기 저항) ÷ 모터 효율 − 회수율 × 내리막 위치 에너지. 구간마다 0 미만은 0으로 자른다. */
 export function calculateSegmentEnergyWh(link, physics) {
   const weight = physics.total_mass_kg * physics.gravity;
-  const spent = weight * (link.climbMeters + physics.rolling_resistance * link.surfaceMeters) / physics.motor_efficiency;
+  const spent = (weight * (link.climbMeters + physics.rolling_resistance * link.surfaceMeters)
+    + calculateAirDragNewton(physics) * link.surfaceMeters) / physics.motor_efficiency;
   const recovered = physics.regeneration_efficiency * weight * link.descentMeters;
   return Math.max(0, spent - recovered) / 3600;
 }

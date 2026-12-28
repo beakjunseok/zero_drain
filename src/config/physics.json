@@ -3,6 +3,8 @@
   "note": "예시 값. 실제 제원 검증과 배터리 내부 저항 실험 뒤 교체할 것.",
   "gravity": 9.8,
   "rolling_resistance": 0.015,
+  "air_drag_newton_per_kmh_squared": 0.0223,
+  "driving_speed_kmh": 30,
   "regeneration_efficiency": 0,
   "comparison_regeneration_efficiency": 0.2,
   "safety_margin": 0.1,

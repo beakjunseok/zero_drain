@@ -43,8 +43,8 @@ function SameDistanceTable() {
         </thead>
         <tbody>
           {rows.map(({speed, flat, hill}) => (
-            <tr key={speed} className={`border-b border-slate-200 ${speed ? '' : 'font-extrabold bg-rose-50'}`}>
-              <td className="py-2 text-left">{speed ? `넣음, ${speed} km/h` : '뺌 (앱 계산)'}</td>
+            <tr key={speed} className={`border-b border-slate-200 ${speed === PHYSICS.driving_speed_kmh ? 'font-extrabold bg-rose-50' : ''}`}>
+              <td className="py-2 text-left">{speed ? `${speed} km/h${speed === PHYSICS.driving_speed_kmh ? ' (앱 계산)' : ''}` : '뺌'}</td>
               <td>{flat.totalWh.toFixed(1)} Wh</td><td>{hill.totalWh.toFixed(1)} Wh</td><td>{(hill.totalWh - flat.totalWh).toFixed(1)} Wh</td>
             </tr>
           ))}
@@ -86,10 +86,10 @@ export function VerifyScreen({tempC, onBack}: {tempC: number; onBack: () => void
       </section>
       <section className="rounded-2xl border border-slate-300 bg-slate-50 p-4 space-y-2.5 text-xs text-slate-700 leading-relaxed">
         <h3 className="font-extrabold text-[#111827]">공식과 한계</h3>
-        <p className="rounded-lg bg-white border border-slate-200 px-3 py-2.5 text-[#111827]">에너지 = 무게 × (오르막 높이 + 구름 저항 계수 × 거리) ÷ 모터 효율</p>
+        <p className="rounded-lg bg-white border border-slate-200 px-3 py-2.5 text-[#111827]">에너지 = (무게 × 오르막 높이 + 구름 저항 × 거리 + 공기 저항 × 거리) ÷ 모터 효율</p>
         <ul className="space-y-1 list-disc pl-4">
           <li>지금 값은 예시예요: {PHYSICS.total_mass_kg} kg, {PHYSICS.battery_capacity_wh} Wh, 모터 효율 {PHYSICS.motor_efficiency}, 구름 저항 {PHYSICS.rolling_resistance}.</li>
-          <li>공기 저항은 뺐어요. 평지에서는 실제보다 적게 계산하고, 빠를수록 차이가 커져요.</li>
+          <li>공기 저항은 {PHYSICS.driving_speed_kmh} km/h로 일정하게 달린다고 보고 넣었어요. 더 빨리 달리거나 자주 멈추면 실제로는 더 많이 들어요.</li>
           <li>회생제동은 확인된 자료가 없어 0으로 두었어요.</li>
           <li>필요한 에너지에는 여유 10%를 더했어요.</li>
         </ul>

@@ -25,7 +25,7 @@ export default function App() {
   const [screen, setScreen] = useState<ScreenId>(window.location.hash === '#camera' ? 'camera' : 'start');
   const [origin, setOrigin] = useState('SHOP');
   const [dest, setDest] = useState('MALL');
-  const [batteryPct, setBatteryPct] = useState(0.8);
+  const [batteryPct, setBatteryPct] = useState(1.2);
   const [tempC, setTempC] = useState(-5);
   const [sensorSlopeDeg, setSensorSlopeDeg] = useState<number | null>(null);
   const [viaStation, setViaStation] = useState(false);

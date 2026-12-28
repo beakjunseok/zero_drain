@@ -1,5 +1,5 @@
 {
-  "note": "비교 계산에만 쓴다. 앱의 경로 판단(physics.json, routeDecision.js)에는 들어가지 않는다.",
+  "note": "앱의 경로 판단은 이 계수를 src/config/physics.json에 옮겨 30km/h 기준으로 쓴다(2026-12-28부터). speeds_kmh는 비교 표에 쓰는 속력.",
   "aero_drag_coefficient_newton_per_kmh_squared": 0.0223,
   "equivalent_inertia_mass_kg": 150,
   "formula": "공기 저항(N) = b × 속력(km/h)²",

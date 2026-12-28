@@ -4,7 +4,7 @@ import physics from '../config/physics.json';
 import vehicleData from '../config/vehicles.json';
 import cameraConfig from '../config/camera.json';
 import airDrag from '../../experiments/air_drag_reference.json';
-import {buildGraph, calculateSegmentEnergyWh, decideRoute, usableRatio} from '../routing/routeDecision.js';
+import {buildGraph, calculateAirDragNewton, calculateSegmentEnergyWh, decideRoute, usableRatio} from '../routing/routeDecision.js';
 
 export type ScreenId = 'start' | 'compare' | 'drive' | 'verify' | 'camera';
 /** 카메라가 찾은 상자 위치. 맵 좌표(mm), 방향은 동쪽 0°, 남쪽 90°. */
@@ -162,9 +162,9 @@ export function driveStateAt(plan: TripPlan, startWh: number, meters: number, te
   return {...here, remainingWh, usableWh, needWh, isShort, arrived: meters >= total, swapped, reroute};
 }
 
-/** 평지 정속 기준 계산 주행거리(km) = 배터리 에너지 × 모터 효율 ÷ 구름 저항. 공기 저항은 빠져 있다. */
+/** 평지 정속 기준 계산 주행거리(km) = 배터리 에너지 × 모터 효율 ÷ (구름 저항 + 공기 저항). */
 export function computedRangeKm(vehicle: Pick<Vehicle, 'battery_wh' | 'total_mass_kg'>): number {
-  const force = physics.rolling_resistance * vehicle.total_mass_kg * physics.gravity;
+  const force = physics.rolling_resistance * vehicle.total_mass_kg * physics.gravity + calculateAirDragNewton(physics);
   return vehicle.battery_wh * 3600 * physics.motor_efficiency / force / 1000;
 }
 
@@ -175,9 +175,9 @@ export interface EnergyShare { climbWh: number; rollingWh: number; airWh: number
 export function energyShareOf(from: string, to: string, speedKmh: number): EnergyShare {
   const links = linksOf(decide(from, to, 0, 20).route.path);
   const sum = (pick: (link: Link) => number) => links.reduce((total, link) => total + pick(link), 0);
-  const rollingWh = sum(link => calculateSegmentEnergyWh({...link, climbMeters: 0}, physics));
-  const climbWh = sum(link => calculateSegmentEnergyWh(link, physics)) - rollingWh;
-  const dragNewton = airDrag.aero_drag_coefficient_newton_per_kmh_squared * speedKmh ** 2;
-  const airWh = dragNewton * sum(link => link.surfaceMeters) / physics.motor_efficiency / 3600;
-  return {climbWh, rollingWh, airWh, totalWh: climbWh + rollingWh + airWh};
+  const withoutAir = {...physics, driving_speed_kmh: 0};
+  const rollingWh = sum(link => calculateSegmentEnergyWh({...link, climbMeters: 0}, withoutAir));
+  const climbWh = sum(link => calculateSegmentEnergyWh(link, withoutAir)) - rollingWh;
+  const totalWh = sum(link => calculateSegmentEnergyWh(link, {...physics, driving_speed_kmh: speedKmh}));
+  return {climbWh, rollingWh, airWh: totalWh - climbWh - rollingWh, totalWh};
 }
