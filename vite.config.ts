@@ -27,4 +27,4 @@ function inlineIntoSingleHtml(): Plugin {
   };
 }
 
-export default defineConfig({plugins: [react(), tailwindcss(), inlineIntoSingleHtml()], base: './'});
+export default defineConfig({plugins: [react(), tailwindcss(), inlineIntoSingleHtml()], base: './', build: {assetsInlineLimit: 200_000}});
