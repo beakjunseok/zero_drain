@@ -23,9 +23,8 @@ import {
   type TripPlan,
 } from './lib/zeroDrain';
 
-const DRIVE_TICK_MS = 100;
-/** 화면에서 1초에 40m 이동(약 30km/h의 5배속). */
-const DRIVE_METERS_PER_TICK = 4;
+/** 상자가 출발지에서 이 거리(m) 안에 놓여야 주행을 시작한다. */
+const START_AREA_M = 60;
 /** 이 시간 동안 새 위치가 없으면 카메라가 상자를 놓친 것으로 본다. */
 const BOX_LOST_MS = 2000;
 
@@ -47,9 +46,10 @@ export default function App() {
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [endModalOpen, setEndModalOpen] = useState(false);
 
-  const [cameraMode, setCameraMode] = useState(false);
   const [box, setBox] = useState<BoxPosition | null>(null);
-  // 한 번 카메라 모드를 켜면, 모의 주행으로 바꿔도 휴대폰 연결을 유지한다
+  const [atStart, setAtStart] = useState(false);
+  const drivenMetersRef = useRef(0);
+  // 한 번 주행을 시작하면, 다른 화면에 다녀와도 휴대폰 연결을 유지한다
   const [phoneWanted, setPhoneWanted] = useState(false);
   const phone = usePhoneVideo(phoneWanted);
 
@@ -79,20 +79,20 @@ export default function App() {
     voice.speak(voiceMessage.text);
   }, [screen, voiceMessage, voice.speak]);
 
-  /** 모의 주행. 경고가 떠 있거나 종료 확인 중이면 멈춘다. */
-  useEffect(() => {
-    if (screen !== 'drive' || cameraMode || driveState.arrived || waitingForChoice || endModalOpen) return;
-    const timer = window.setInterval(() => setDrivenMeters((meters) => meters + DRIVE_METERS_PER_TICK), DRIVE_TICK_MS);
-    return () => window.clearInterval(timer);
-  }, [screen, cameraMode, driveState.arrived, waitingForChoice, endModalOpen]);
-
-  /** 카메라 주행. 상자가 실제로 움직인 만큼만 나아가고, 뒤로 흔들린 값은 무시한다. */
+  /** 카메라 주행. 상자가 출발지에 놓인 뒤부터, 실제로 움직인 만큼만 나아가고 뒤로 흔들린 값은 무시한다. */
   useEffect(() => {
     if (!box) return;
-    if (screen === 'drive' && cameraMode) setDrivenMeters((meters) => Math.max(meters, progressOnPath(plan.path, box, meters) ?? meters));
+    if (screen === 'drive') {
+      const meters = progressOnPath(plan.path, box, drivenMetersRef.current);
+      if (meters !== null && (atStart || meters <= START_AREA_M)) {
+        setAtStart(true);
+        drivenMetersRef.current = Math.max(drivenMetersRef.current, meters);
+        setDrivenMeters(drivenMetersRef.current);
+      }
+    }
     const timer = window.setTimeout(() => setBox(null), BOX_LOST_MS);
     return () => window.clearTimeout(timer);
-  }, [box, screen, cameraMode, plan.path]);
+  }, [box, screen, atStart, plan.path]);
 
   const handleSwapPlaces = () => {
     setOrigin(dest);
@@ -104,6 +104,9 @@ export default function App() {
     spokenKeys.current.clear();
     setPlan(nextPlan);
     setDrivenMeters(0);
+    drivenMetersRef.current = 0;
+    setAtStart(false);
+    setPhoneWanted(true);
     setAlertDismissed(false);
     setScreen('drive');
   };
@@ -216,9 +219,8 @@ export default function App() {
               tempC={tempC}
               sensorSlopeDeg={sensorSlopeDeg}
               sensorConnected={ble.connected}
-              cameraMode={cameraMode}
-              box={cameraMode ? box : null}
-              onChangeCameraMode={(on) => { setCameraMode(on); if (on) setPhoneWanted(true); }}
+              atStart={atStart}
+              box={box}
               phone={phone}
               onBox={setBox}
               alertDismissed={alertDismissed}

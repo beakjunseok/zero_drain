@@ -142,6 +142,22 @@ export function progressOnPath(path: string[], box: BoxPosition, previousMeters:
   return best;
 }
 
+const PLACE_RADIUS_MM = 62;   // 교차로 가운데에서 이 거리 안이면 그 장소에 있다고 본다
+
+/** 상자가 맵의 어디에 있는지 말로 바꾼다. 경로가 아닌 도로도 알려 준다. O(장소 수 + 도로 수). */
+export function describePlace(box: BoxPosition): string {
+  const nearest = NODES.map(node => ({name: node.name, distance: Math.hypot(box.x - node.x_mm, box.y - node.y_mm)})).sort((a, b) => a.distance - b.distance)[0];
+  if (nearest.distance <= PLACE_RADIUS_MM) return nearest.name;
+  let best = {distance: Infinity, text: ''};
+  for (const edge of EDGES) {
+    const a = nodeOf(edge.from), b = nodeOf(edge.to), dx = b.x_mm - a.x_mm, dy = b.y_mm - a.y_mm;
+    const fraction = Math.min(1, Math.max(0, ((box.x - a.x_mm) * dx + (box.y - a.y_mm) * dy) / (dx * dx + dy * dy)));
+    const distance = Math.hypot(box.x - a.x_mm - dx * fraction, box.y - a.y_mm - dy * fraction);
+    if (distance < best.distance) best = {distance, text: `${a.name}–${b.name} 사이`};
+  }
+  return best.distance <= cameraConfig.off_route_mm ? best.text : '도로 밖';
+}
+
 export interface DriveState extends TripPosition {
   remainingWh: number; usableWh: number; needWh: number; isShort: boolean; arrived: boolean; swapped: boolean; reroute: Decision | null;
 }
