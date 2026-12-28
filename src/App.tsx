@@ -7,7 +7,9 @@ import { DriveScreen } from './components/DriveScreen';
 import { StartScreen } from './components/StartScreen';
 import { VerifyScreen } from './components/VerifyScreen';
 import { useEsp32Ble } from './hooks/useEsp32Ble';
+import { usePhoneVideo } from './hooks/usePhoneVideo';
 import { useVoiceGuide } from './hooks/useVoiceGuide';
+import { codeFromHash } from './lib/phoneLink';
 import { decisionMessage, driveMessage } from './lib/voiceMessages';
 import {
   DEFAULT_VEHICLE,
@@ -28,7 +30,7 @@ const DRIVE_METERS_PER_TICK = 4;
 const BOX_LOST_MS = 2000;
 
 export default function App() {
-  const [screen, setScreen] = useState<ScreenId>(window.location.hash === '#camera' ? 'camera' : 'start');
+  const [screen, setScreen] = useState<ScreenId>(window.location.hash.startsWith('#camera') ? 'camera' : 'start');
   const [origin, setOrigin] = useState('SHOP');
   const [dest, setDest] = useState('MALL');
   const [batteryPct, setBatteryPct] = useState(DEMO.start_battery_percent);
@@ -47,6 +49,9 @@ export default function App() {
 
   const [cameraMode, setCameraMode] = useState(false);
   const [box, setBox] = useState<BoxPosition | null>(null);
+  // 한 번 카메라 모드를 켜면, 모의 주행으로 바꿔도 휴대폰 연결을 유지한다
+  const [phoneWanted, setPhoneWanted] = useState(false);
+  const phone = usePhoneVideo(phoneWanted);
 
   const ble = useEsp32Ble(useCallback((payload) => {
     if (payload.tempC !== null) setSensorTempC(payload.tempC);
@@ -213,7 +218,8 @@ export default function App() {
               sensorConnected={ble.connected}
               cameraMode={cameraMode}
               box={cameraMode ? box : null}
-              onChangeCameraMode={setCameraMode}
+              onChangeCameraMode={(on) => { setCameraMode(on); if (on) setPhoneWanted(true); }}
+              phone={phone}
               onBox={setBox}
               alertDismissed={alertDismissed}
               tempSource={tempSource}
@@ -225,6 +231,7 @@ export default function App() {
           )}
           {screen === 'camera' && (
             <CameraScreen
+              initialCode={codeFromHash(window.location.hash)}
               bleConnected={ble.connected}
               bleConnecting={ble.connecting}
               bleMessage={ble.message}

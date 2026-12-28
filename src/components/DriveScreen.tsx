@@ -2,6 +2,7 @@ import {useState, type ReactNode} from 'react';
 import {getKT, nameOf, type BoxPosition, type DriveState, type TripPlan} from '../lib/zeroDrain';
 import {withDirection} from '../lib/voiceMessages';
 import {BoxCamera} from './BoxCamera';
+import {PhoneInvite} from './PhoneInvite';
 import {EnergyBar} from './EnergyBar';
 import {RouteMap} from './RouteMap';
 
@@ -21,13 +22,15 @@ interface DriveScreenProps {
   onReroute: () => void;
   onDismissAlert: () => void;
   onOpenEndModal: () => void;
+  phone: {code: string; ready: boolean; stream: MediaStream | null; message: string | null};
 }
 
 const slopeText = (degrees: number) => `${Math.abs(degrees).toFixed(1)}° ${degrees > 0.5 ? '↑' : degrees < -0.5 ? '↓' : '→'}`;
 
-export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected, cameraMode, box, alertDismissed, onChangeCameraMode, onBox, tempSource, demoControls, onReroute, onDismissAlert, onOpenEndModal}: DriveScreenProps) {
+export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected, cameraMode, box, alertDismissed, onChangeCameraMode, onBox, tempSource, demoControls, onReroute, onDismissAlert, onOpenEndModal, phone}: DriveScreenProps) {
   const chosen = state.reroute?.chosen;
   const [videoRunning, setVideoRunning] = useState(false);
+  const [useOwnCamera, setUseOwnCamera] = useState(false);
   // 이 기기의 영상 없이 휴대폰이 위치만 보내 줄 때는 맵에 표시한다
   const showMap = !cameraMode || (!videoRunning && box !== null);
   const cell = 'rounded-2xl border-2 border-[#111827] bg-white p-3 text-center';
@@ -69,9 +72,14 @@ export function DriveScreen({plan, state, tempC, sensorSlopeDeg, sensorConnected
       </div>
 
       <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1 lg:row-span-2">
-      {cameraMode && <BoxCamera onBox={onBox} selectable onRunningChange={setVideoRunning} />}
+      {cameraMode && (phone.stream || useOwnCamera
+        ? <BoxCamera onBox={onBox} selectable remoteStream={phone.stream} onRunningChange={setVideoRunning} />
+        : <PhoneInvite code={phone.code} ready={phone.ready} message={phone.message} />)}
+      {cameraMode && !phone.stream && (
+        <button type="button" onClick={() => { setUseOwnCamera(!useOwnCamera); setVideoRunning(false); }} className="w-full min-h-[44px] text-xs font-bold text-slate-600 underline cursor-pointer">{useOwnCamera ? '휴대폰 카메라 연결하기' : '노트북에 연결된 카메라 쓰기'}</button>
+      )}
       {showMap && <RouteMap origin={plan.path[0]} dest={plan.path[plan.path.length - 1]} path={plan.path} marker={box ?? state} headingDeg={box?.headingDeg ?? state.headingDeg} />}
-      {cameraMode && !box && <p role="status" className="text-xs font-bold text-center text-slate-600">{videoRunning ? '상자를 찾는 중이에요. 네 모서리 마커와 상자 윗면이 모두 보여야 해요.' : '카메라를 켜고, 쓸 카메라에서 휴대폰을 고르세요.'}</p>}
+      {cameraMode && videoRunning && !box && <p role="status" className="text-xs font-bold text-center text-slate-600">상자를 찾는 중이에요. 네 모서리 마커와 상자 윗면이 모두 보여야 해요.</p>}
       </div>
 
       <div className="min-w-0 space-y-4 lg:col-start-2">

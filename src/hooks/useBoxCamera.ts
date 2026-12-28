@@ -3,9 +3,9 @@ import camera from '../config/camera.json';
 import type {BoxPosition} from '../lib/zeroDrain';
 import {createBoxTracker} from '../vision/boxTracker.js';
 
-export interface CameraStatus { cornersSeen: number; calibrated: boolean; box: BoxPosition | null }
+export interface CameraStatus { cornersSeen: number; calibrated: boolean; boxSeen: boolean; box: BoxPosition | null }
 
-function messageOf(error: unknown): string {
+export function cameraErrorMessage(error: unknown): string {
   const name = error instanceof DOMException ? error.name : '';
   if (name === 'NotAllowedError') return '카메라 권한이 꺼져 있어요. 주소창 왼쪽 버튼에서 카메라를 허용해 주세요.';
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return '쓸 수 있는 카메라가 없어요.';
@@ -45,7 +45,7 @@ export function useBoxCamera(onBox: (box: BoxPosition) => void) {
   const onBoxRef = useRef(onBox);
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [status, setStatus] = useState<CameraStatus>({cornersSeen: 0, calibrated: false, box: null});
+  const [status, setStatus] = useState<CameraStatus>({cornersSeen: 0, calibrated: false, boxSeen: false, box: null});
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [cameraId, setCameraId] = useState('');
   onBoxRef.current = onBox;
@@ -55,7 +55,7 @@ export function useBoxCamera(onBox: (box: BoxPosition) => void) {
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
     setRunning(false);
-    setStatus({cornersSeen: 0, calibrated: false, box: null});
+    setStatus({cornersSeen: 0, calibrated: false, boxSeen: false, box: null});
   }, []);
 
   const start = useCallback(async (deviceId = readCameraChoice()) => {
@@ -77,7 +77,22 @@ export function useBoxCamera(onBox: (box: BoxPosition) => void) {
     } catch (error) {
       if (request !== requestRef.current) return;
       stop();
-      setMessage(messageOf(error));
+      setMessage(cameraErrorMessage(error));
+    }
+  }, [stop]);
+
+  /** 휴대폰이 보낸 영상을 이 화면에서 튼다. 보낸 쪽 영상이라 여기서 끄지 않는다. */
+  const showStream = useCallback(async (stream: MediaStream) => {
+    stop();
+    setMessage(null);
+    const request = requestRef.current;
+    if (!videoRef.current) return;
+    videoRef.current.srcObject = stream;
+    try {
+      await videoRef.current.play();
+      if (request === requestRef.current) setRunning(true);
+    } catch {
+      if (request === requestRef.current) setMessage('영상을 틀지 못했어요. 휴대폰에서 다시 보내 주세요.');
     }
   }, [stop]);
 
@@ -94,7 +109,8 @@ export function useBoxCamera(onBox: (box: BoxPosition) => void) {
     const context = canvas.getContext('2d', {willReadFrequently: true});
     const detect = createBoxTracker(camera.camera_height_mm);
     let smooth: BoxPosition | null = null;
-    const timer = window.setInterval(() => {
+    let timer = 0;
+    const detectOnce = () => {
       const video = videoRef.current;
       if (!context || !video?.videoWidth) return;
       const width = Math.min(camera.processing_width_px, video.videoWidth);
@@ -112,12 +128,19 @@ export function useBoxCamera(onBox: (box: BoxPosition) => void) {
         onBoxRef.current(smooth);
       }
       setStatus(result);
-    }, camera.detection_period_ms);
+    };
+    /** 한 장을 보는 데 오래 걸리는 노트북에서는 그만큼 더 쉬어, 화면이 멈추지 않게 한다. */
+    const loop = () => {
+      const started = performance.now();
+      detectOnce();
+      timer = window.setTimeout(loop, Math.max(camera.detection_period_ms, performance.now() - started));
+    };
+    loop();
     // 거치해 둔 휴대폰 화면이 꺼지면 카메라도 멈추므로 켜 둔다(지원하지 않는 브라우저는 그냥 넘어간다)
     let wakeLock: WakeLockSentinel | null = null;
     navigator.wakeLock?.request('screen').then(lock => { wakeLock = lock; }).catch(() => {});
-    return () => { window.clearInterval(timer); wakeLock?.release().catch(() => {}); };
+    return () => { window.clearTimeout(timer); wakeLock?.release().catch(() => {}); };
   }, [running]);
 
-  return {videoRef, running, message, status, cameras, cameraId, start, stop, chooseCamera};
+  return {videoRef, running, message, status, cameras, cameraId, start, stop, chooseCamera, showStream};
 }
