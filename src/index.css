@@ -6,6 +6,13 @@
 }
 
 @layer base {
+  /* 노트북과 발표 화면에서는 글자와 간격을 함께 키운다 */
+  @media (min-width: 1024px) {
+    html {
+      font-size: 18px;
+    }
+  }
+
   html,
   body {
     font-family: var(--font-sans);

@@ -34,22 +34,25 @@ export function CompareScreen({origin, dest, tempC, decision, viaStation, onChan
   const cardClass = (active: boolean) => `w-full text-left rounded-xl border-2 p-3.5 transition cursor-pointer ${active ? 'border-[#e11d48] bg-rose-50/50' : 'border-[#111827] bg-white hover:bg-slate-50'}`;
 
   return (
-    <div className="flex flex-col flex-1 justify-between gap-4">
-      <div className="space-y-3.5">
-        <ScreenHeader title="경로 비교" onBack={onBack} />
-        <div role="status" className={`rounded-xl border-2 px-3.5 py-2.5 text-xs font-extrabold flex items-center justify-center gap-1.5 text-center ${isGood ? 'border-[#16a34a] bg-emerald-50 text-[#15803d]' : 'border-[#e11d48] bg-rose-50 text-[#e11d48]'}`}>
+    <div className="space-y-4">
+      <ScreenHeader title="경로 비교" onBack={onBack} />
+      <div className="grid gap-4 lg:grid-cols-[3fr_2fr] lg:grid-rows-[auto_1fr] lg:gap-x-6">
+        <div role="status" className={`lg:col-start-2 rounded-xl border-2 px-3.5 py-2.5 text-xs font-extrabold flex items-center justify-center gap-1.5 text-center ${isGood ? 'border-[#16a34a] bg-emerald-50 text-[#15803d]' : 'border-[#e11d48] bg-rose-50 text-[#e11d48]'}`}>
           {isGood ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
           <span>{via ? `${chosen.station.name}에서 배터리를 바꾸고 가요` : bannerOf(decision)}</span>
         </div>
-        <RouteMap origin={origin} dest={dest} path={path} dimmedPath={via ? route.path : undefined} />
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:row-span-2">
+          <RouteMap origin={origin} dest={dest} path={path} dimmedPath={via ? route.path : undefined} />
+        </div>
 
+        <div className="min-w-0 space-y-4 lg:col-start-2">
         <div className="space-y-2.5">
           <button type="button" aria-pressed={!via} onClick={() => onChangeViaStation(false)} className={cardClass(!via)}>
             <div className="flex justify-between gap-2 text-xs font-extrabold tabular-nums">
               <span>최단경로 {Math.round(route.meters)} m</span>
               <span className="text-[#e11d48] whitespace-nowrap">필요 {needWh.toFixed(1)} Wh</span>
             </div>
-            <div className="text-[11px] font-medium text-slate-600 mt-1">
+            <div className="text-xs font-medium text-slate-600 mt-1">
               {route.path.map(nameOf).join(' → ')} · 오르막 {route.climbMeters.toFixed(0)} m
               <br />({route.energyWh.toFixed(1)} + 도착 뒤 {afterDelivery.station.name}까지 {afterDelivery.energyWh.toFixed(1)}) × 1.1
             </div>
@@ -60,7 +63,7 @@ export function CompareScreen({origin, dest, tempC, decision, viaStation, onChan
                 <span>{chosen.station.name} 거쳐 가기 {Math.round(pathMeters(swapPath))} m</span>
                 <span className="text-[#15803d] whitespace-nowrap">+{Math.round(pathMeters(swapPath) - route.meters)} m</span>
               </div>
-              <div className="text-[11px] font-medium text-slate-600 mt-1">
+              <div className="text-xs font-medium text-slate-600 mt-1">
                 {chosen.onRoute ? '가는 길에 있는 교환소' : '지금 갈 수 있는 교환소 중 가장 가까운 곳'} · 교환소까지 {(chosen.energyWh * 1.1).toFixed(1)} Wh 필요
               </div>
             </button>
@@ -69,12 +72,13 @@ export function CompareScreen({origin, dest, tempC, decision, viaStation, onChan
 
         <div className="rounded-xl border-2 border-[#111827] bg-white p-3.5">
           <EnergyBar label="꺼내 쓸 수 있는 양" usableWh={availableWh} needWh={via ? chosen.energyWh * 1.1 : needWh} />
-          <div className="text-[11px] text-slate-600 font-medium mt-2">{tempC.toFixed(0)}℃에서 쓸 수 있는 비율 {getKT(tempC).toFixed(2)} · 차량 값은 예시</div>
+          <div className="text-xs text-slate-600 font-medium mt-2">{tempC.toFixed(0)}℃에서 쓸 수 있는 비율 {getKT(tempC).toFixed(2)} · 차량 값은 예시</div>
         </div>
-      </div>
       <button type="button" disabled={status === 'impossible' || status === 'emergency'} onClick={() => onStartDrive({path, stationId: via ? chosen.station.id : null})} className="tactile-cta w-full min-h-[52px] py-3.5 px-6 rounded-2xl border-2 border-[#111827] bg-[#fce7f3] text-[#111827] font-extrabold text-base disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
         이 경로로 출발
       </button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -50,7 +50,7 @@ function SameDistanceTable() {
           ))}
         </tbody>
       </table>
-      <p className="text-[11px] text-slate-700 leading-relaxed mt-2">
+      <p className="text-xs text-slate-700 leading-relaxed mt-2">
         언덕길은 오르막에 {climbWh.toFixed(1)} Wh, 구름 저항에 {rollingWh.toFixed(1)} Wh가 들어요. 공기 저항을 넣으면 두 길 모두 늘지만, 언덕 때문에 생기는 차이는 거의 그대로예요.
         공기 저항 계수는 <a className="underline" href={AIR_DRAG.source_url} target="_blank" rel="noreferrer">EU 134/2014</a> 시험용 값(150 kg)이라 실제 오토바이와 다를 수 있어요.
       </p>
@@ -76,8 +76,9 @@ function TemperatureChart({tempC}: {tempC: number}) {
 
 export function VerifyScreen({tempC, onBack}: {tempC: number; onBack: () => void}) {
   return (
-    <div className="flex flex-col flex-1 gap-4">
+    <div className="space-y-4">
       <ScreenHeader title="공식 검증" onBack={onBack} />
+      <div className="grid gap-4 lg:grid-cols-2 lg:gap-x-6 lg:items-start">
       <section className={card}><h3 className="text-xs font-extrabold mb-2">같은 498 m, 필요한 에너지</h3><SameDistanceTable /></section>
       <section className={card}><h3 className="text-xs font-extrabold mb-2">계산과 공인 주행거리</h3><RangeTable /></section>
       <section className={card}>
@@ -94,6 +95,7 @@ export function VerifyScreen({tempC, onBack}: {tempC: number; onBack: () => void
           <li>필요한 에너지에는 여유 10%를 더했어요.</li>
         </ul>
       </section>
+      </div>
     </div>
   );
 }

@@ -102,9 +102,8 @@ export function StartScreen({
   };
 
   return (
-    <div className="flex flex-col flex-1 justify-between gap-5">
-      <div className="space-y-4">
-        <div className="text-center">
+    <div className="grid gap-4 lg:grid-cols-2 lg:gap-x-6 lg:items-start">
+        <div className="text-center lg:col-span-2">
           <h1 className="text-2xl font-extrabold tracking-tight text-[#111827] text-balance">
             Zero Drain
           </h1>
@@ -113,6 +112,7 @@ export function StartScreen({
           </p>
         </div>
 
+        <div className="space-y-4 min-w-0">
         {/* Dark Read-Only Telemetry Card */}
         <div className="rounded-2xl border-2 border-[#111827] bg-[#111827] text-white p-4">
           <div className="flex items-center justify-between gap-2 mb-3">
@@ -124,24 +124,24 @@ export function StartScreen({
                 {bleConnected ? '센서 연결됨' : '센서 연결 안 됨 · 시연 조절 값 사용'}
               </span>
             </div>
-            <span className="text-[11px] font-mono font-bold tabular-nums text-rose-400 shrink-0 whitespace-nowrap">
+            <span className="text-xs font-mono font-bold tabular-nums text-rose-400 shrink-0 whitespace-nowrap">
               쓸 수 있는 비율 {kt.toFixed(2)}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-slate-800/90 p-3">
-              <div className="text-[11px] font-medium text-slate-400">남은 배터리</div>
+              <div className="text-xs font-medium text-slate-400">남은 배터리</div>
               <div className="text-2xl font-extrabold font-mono tabular-nums text-white mt-0.5">
                 {batteryPct.toFixed(2)}%
               </div>
             </div>
             <div className="rounded-xl bg-slate-800/90 p-3">
-              <div className="text-[11px] font-medium text-slate-400">배터리 온도</div>
+              <div className="text-xs font-medium text-slate-400">배터리 온도</div>
               <div className="text-2xl font-extrabold font-mono tabular-nums text-rose-400 leading-tight mt-0.5">
                 {tempC.toFixed(1)}℃
               </div>
-              <div className="text-[10px] font-semibold text-slate-300 mt-0.5 truncate">
+              <div className="text-xs font-semibold text-slate-300 mt-0.5 truncate">
                 {getTempEnvLabel(tempC)} · {tempSource === 'sensor' ? '센서 값' : '직접 조절한 값'}
               </div>
             </div>
@@ -169,7 +169,7 @@ export function StartScreen({
             </button>
           )}
           {bleMessage && (
-            <p className="mt-2 text-[11px] text-rose-300 text-center font-medium leading-snug">
+            <p className="mt-2 text-xs text-rose-300 text-center font-medium leading-snug">
               {bleMessage}
             </p>
           )}
@@ -177,16 +177,18 @@ export function StartScreen({
         </div>
 
         {demoControls}
+        </div>
 
+        <div className="space-y-4 min-w-0">
         {/* Vehicle & Route Search */}
         <div className="space-y-3.5">
-          <p className="text-[11px] font-semibold text-slate-600 leading-snug">
+          <p className="text-xs font-semibold text-slate-600 leading-snug">
             예시 차량: {vehicle.battery_capacity_wh} Wh, 총 {vehicle.total_mass_kg} kg, {vehicle.driving_speed_kmh} km/h. 맵이 1km보다 짧아서 배터리 1% 안팎에서 결과가 갈려요.
           </p>
           <div ref={searchBoxRef} className="relative">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-bold text-slate-700">경로 검색</span>
-              <span className="text-[11px] font-semibold text-slate-400">
+              <span className="text-xs font-semibold text-slate-400">
                 눌러서 장소 검색
               </span>
             </div>
@@ -202,7 +204,7 @@ export function StartScreen({
               {/* Inputs */}
               <div className="flex-1 min-w-0 divide-y divide-slate-200">
                 <div className="flex items-center gap-2 pb-2 min-h-[38px]">
-                  <span className="text-[11px] font-bold text-slate-400 shrink-0">
+                  <span className="text-xs font-bold text-slate-400 shrink-0">
                     출발
                   </span>
                   <input
@@ -219,7 +221,7 @@ export function StartScreen({
                   />
                 </div>
                 <div className="flex items-center gap-2 pt-2 min-h-[38px]">
-                  <span className="text-[11px] font-bold text-[#e11d48] shrink-0">
+                  <span className="text-xs font-bold text-[#e11d48] shrink-0">
                     도착
                   </span>
                   <input
@@ -262,7 +264,7 @@ export function StartScreen({
                         <PlaceIcon icon={place.icon} />
                         <span>{place.name}</span>
                       </span>
-                      <span className="text-[11px] font-semibold text-slate-400">
+                      <span className="text-xs font-semibold text-slate-400">
                         {place.category}
                       </span>
                     </button>
@@ -272,7 +274,6 @@ export function StartScreen({
             )}
           </div>
         </div>
-      </div>
 
       {/* Primary Actions */}
       <div className="space-y-2.5 pt-1">
@@ -299,6 +300,7 @@ export function StartScreen({
           이 계산 믿어도 되나요?
         </button>
       </div>
+        </div>
     </div>
   );
 }

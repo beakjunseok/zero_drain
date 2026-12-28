@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { CameraScreen } from './components/CameraScreen';
 import { CompareScreen } from './components/CompareScreen';
 import { DemoControls } from './components/DemoControls';
@@ -6,6 +7,8 @@ import { DriveScreen } from './components/DriveScreen';
 import { StartScreen } from './components/StartScreen';
 import { VerifyScreen } from './components/VerifyScreen';
 import { useEsp32Ble } from './hooks/useEsp32Ble';
+import { useVoiceGuide } from './hooks/useVoiceGuide';
+import { decisionMessage, driveMessage } from './lib/voiceMessages';
 import {
   DEFAULT_VEHICLE,
   DEMO,
@@ -57,6 +60,20 @@ export default function App() {
   const driveState = useMemo(() => driveStateAt(plan, batteryToWh(batteryPct, vehicle), drivenMeters, tempC, vehicle), [plan, batteryPct, drivenMeters, tempC, vehicle]);
   const waitingForChoice = driveState.isShort && !driveState.arrived && !alertDismissed;
 
+  const voice = useVoiceGuide();
+  const lastSpokenKey = useRef('');
+  const spokenKeys = useRef(new Set<string>());
+  const voiceMessage = useMemo(() => driveMessage(driveState, plan, waitingForChoice), [driveState, plan, waitingForChoice]);
+
+  /** 상황이 바뀔 때만 말한다. 같은 안내를 되풀이하지 않되, 배터리 경고는 새로 뜰 때마다 말한다. */
+  useEffect(() => {
+    if (screen !== 'drive' || voiceMessage.key === lastSpokenKey.current) return;
+    lastSpokenKey.current = voiceMessage.key;
+    if (spokenKeys.current.has(voiceMessage.key) && !voiceMessage.repeatable) return;
+    spokenKeys.current.add(voiceMessage.key);
+    voice.speak(voiceMessage.text);
+  }, [screen, voiceMessage, voice.speak]);
+
   /** 모의 주행. 경고가 떠 있거나 종료 확인 중이면 멈춘다. */
   useEffect(() => {
     if (screen !== 'drive' || cameraMode || driveState.arrived || waitingForChoice || endModalOpen) return;
@@ -78,6 +95,8 @@ export default function App() {
   };
 
   const handleStartDrive = (nextPlan: TripPlan) => {
+    lastSpokenKey.current = '';
+    spokenKeys.current.clear();
     setPlan(nextPlan);
     setDrivenMeters(0);
     setAlertDismissed(false);
@@ -132,16 +151,21 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f1f5f9] text-[#111827] flex flex-col items-center justify-center p-0 sm:p-4">
-      {/* Mobile Phone Frame */}
-      <div className="w-full max-w-[400px] min-h-screen sm:min-h-[760px] sm:h-[780px] bg-white sm:rounded-[2.25rem] sm:border-[6px] sm:border-[#111827] sm:shadow-[0_20px_50px_rgba(15,23,42,0.14)] flex flex-col overflow-hidden relative">
-        {/* Top Status Bar */}
-        <div className="h-7 bg-white flex items-center justify-between px-6 pt-1.5 text-[10px] font-bold text-slate-400 shrink-0 select-none">
+    <div className="min-h-dvh bg-[#f1f5f9] text-[#111827] flex flex-col">
+      <header className="bg-white border-b border-slate-200">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 min-h-[48px] flex items-center justify-between text-xs font-bold text-slate-600">
           <span>Zero Drain</span>
+          {voice.isSupported && screen !== 'camera' && (
+            <button type="button" aria-pressed={voice.enabled} onClick={voice.toggle} className="min-h-[44px] px-2 inline-flex items-center gap-1.5 text-[#111827] cursor-pointer hover:underline">
+              {voice.enabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              {voice.enabled ? (voice.hasVoice ? '음성 안내 켜짐' : '한국어 음성 없음') : '음성 안내 꺼짐'}
+            </button>
+          )}
           <span>팀 쿼드 코어</span>
         </div>
+      </header>
 
-        <main className="flex-1 flex flex-col px-5 pt-2 pb-5 overflow-y-auto">
+      <main className="flex-1 flex flex-col w-full max-w-6xl mx-auto px-4 sm:px-6 py-4">
           {screen === 'start' && (
             <StartScreen
               batteryPct={batteryPct}
@@ -160,6 +184,7 @@ export default function App() {
               onSwapPlaces={handleSwapPlaces}
               onGoCompare={() => {
                 setViaStation(false);
+                voice.speak(decisionMessage(decision, dest));
                 setScreen('compare');
               }}
               onGoVerify={() => setScreen('verify')}
@@ -209,12 +234,12 @@ export default function App() {
             />
           )}
           {screen === 'verify' && <VerifyScreen tempC={tempC} onBack={() => setScreen('start')} />}
-        </main>
+      </main>
 
         {/* Custom Confirmation Modal */}
         {endModalOpen && (
           <div
-            className="absolute inset-0 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-5 z-50"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-5 z-50"
             role="dialog"
             aria-modal="true"
             aria-labelledby="end-modal-title"
@@ -248,7 +273,6 @@ export default function App() {
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 }
